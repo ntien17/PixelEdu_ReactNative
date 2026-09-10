@@ -1,166 +1,354 @@
 import React, { useState } from 'react';
 import {
   SafeAreaView,
-  StyleSheet,
+  KeyboardAvoidingView,
+  ScrollView,
+  Platform,
+  View,
   Text,
   TextInput,
-  View,
-  KeyboardAvoidingView,
-  TouchableOpacity
+  Image,
+  Pressable,
+  StyleSheet,
+  Alert,
 } from 'react-native';
 
-export default function StudentForm() {
-  const [name, setName] = useState('');
-  const [mssv, setMssv] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+// ==========================================
+// 1. BẢNG MÀU CHỦ ĐẠO (PASTEL PINK CUTE & GAME)
+// ==========================================
+const PIXEL_THEME = {
+  bgLight: '#FFF0F5',        // Nền hồng phấn dịu mắt
+  cardBg: '#FFFFFF',         // Nền khung trắng sạch sẽ
+  primaryPink: '#FF6B9D',    // Hồng dâu đậm (nút chính, điểm nhấn)
+  borderPink: '#FFADC6',     // Viền pastel
+  accentYellow: '#FFD166',   // Vàng tươi vui nhộn (ngôi sao / huy hiệu)
+  textTitle: '#592D48',      // Tím mận đậm cho chữ dễ đọc, không gắt
+  textSub: '#A27B93',        // Tím nhạt cho chú thích
+  inputBg: '#FFF8FA',        // Nền ô nhập liệu hồng siêu nhẹ
+};
+
+export default function PixelEduAuthScreen() {
+  // Trạng thái: 'login' (Đăng nhập) hoặc 'register' (Đăng ký)
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+
+  // Form states
+  const [studentName, setStudentName] = useState('');
+  const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
+  const [grade, setGrade] = useState('Lớp 1');
 
-  const [errors, setErrors] = useState({
-    name: 'Họ tên không được để trống',
-    mssv: 'Mã sinh viên phải là số',
-    email: 'Email không được để trống',
-    phone: 'Số điện thoại không được để trống',
-    password: 'Mật khẩu không được để trống'
-  });
-
-  const validateField = (field: string, value: string) => {
-    let newErrors = { ...errors };
-
-    if (field === 'name') {
-      if (!value.trim()) newErrors.name = 'Họ tên không được để trống';
-      else delete newErrors.name;
-      setName(value);
-    }
-
-    if (field === 'mssv') {
-      if (!/^[0-9]+$/.test(value)) newErrors.mssv = 'Mã sinh viên phải là số';
-      else delete newErrors.mssv;
-      setMssv(value);
-    }
-
-    if (field === 'email') {
-      if (!value.trim()) newErrors.email = 'Email không được để trống';
-      else if (!/\S+@\S+\.\S+/.test(value)) newErrors.email = 'Email không đúng định dạng';
-      else delete newErrors.email;
-      setEmail(value);
-    }
-
-    if (field === 'phone') {
-      if (!value.trim()) newErrors.phone = 'Số điện thoại không được để trống';
-      else if (!/^[0-9]{10}$/.test(value)) newErrors.phone = 'Số điện thoại phải đủ 10 số';
-      else delete newErrors.phone;
-      setPhone(value);
-    }
-
-    if (field === 'password') {
-      if (!value.trim()) newErrors.password = 'Mật khẩu không được để trống';
-      else delete newErrors.password;
-      setPassword(value);
-    }
-
-    setErrors(newErrors);
-  };
-
-  const submitForm = () => {
-    if (Object.keys(errors).length === 0) {
-      alert('Thông tin hợp lệ!');
+  const handleAuth = () => {
+    if (authMode === 'login') {
+      Alert.alert('Chào mừng bé!', `Đăng nhập thành công với tài khoản: ${account}`);
     } else {
-      alert('Vui lòng nhập đúng định dạng trước khi xác nhận!');
+      Alert.alert('Tuyệt vời!', `Chào mừng bạn nhỏ ${studentName} (${grade}) đã gia nhập PixelEdu!`);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView behavior="padding">
-        <Text style={styles.title}>Thông tin sinh viên</Text>
+    <SafeAreaView style={styles.safeArea}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.flexContainer}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* KHỐI 1: MASCOT & LOGO PIXELEDU */}
+          <View style={styles.brandingBox}>
+            <Image
+              source={{
+                uri: 'https://cdn-icons-png.flaticon.com/512/3069/3069172.png', // Icon linh vật mèo/game học tập
+              }}
+              style={styles.mascotImage}
+            />
+            <Text style={styles.appTitle}>PixelEdu 🎮</Text>
+            <Text style={styles.appTagline}>Vui học cùng em mỗi ngày!</Text>
+          </View>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Họ và tên"
-          value={name}
-          onChangeText={(val) => validateField('name', val)}
-        />
-        {errors.name && <Text style={styles.error}>{errors.name}</Text>}
+          {/* KHỐI 2: CHUYỂN ĐỔI TAB (ĐĂNG NHẬP / ĐĂNG KÝ) */}
+          <View style={styles.tabSwitchWrapper}>
+            <Pressable
+              style={[
+                styles.tabSwitchButton,
+                authMode === 'login' && styles.tabSwitchActive,
+              ]}
+              onPress={() => setAuthMode('login')}
+            >
+              <Text
+                style={[
+                  styles.tabSwitchText,
+                  authMode === 'login' && styles.tabSwitchTextActive,
+                ]}
+              >
+                Đăng Nhập
+              </Text>
+            </Pressable>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Mã sinh viên"
-          value={mssv}
-          onChangeText={(val) => validateField('mssv', val)}
-          keyboardType="numeric"
-        />
-        {errors.mssv && <Text style={styles.error}>{errors.mssv}</Text>}
+            <Pressable
+              style={[
+                styles.tabSwitchButton,
+                authMode === 'register' && styles.tabSwitchActive,
+              ]}
+              onPress={() => setAuthMode('register')}
+            >
+              <Text
+                style={[
+                  styles.tabSwitchText,
+                  authMode === 'register' && styles.tabSwitchTextActive,
+                ]}
+              >
+                Bé Đăng Ký
+              </Text>
+            </Pressable>
+          </View>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          value={email}
-          onChangeText={(val) => validateField('email', val)}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        {errors.email && <Text style={styles.error}>{errors.email}</Text>}
+          {/* KHỐI 3: FORM NHẬP THÔNG TIN */}
+          <View style={styles.formCard}>
+            {authMode === 'register' && (
+              <>
+                <Text style={styles.inputLabel}>Tên của bé là gì nè?</Text>
+                <TextInput
+                  style={styles.cuteInput}
+                  placeholder="Ví dụ: Bé Bắp, Minh Anh..."
+                  placeholderTextColor="#C9AAB8"
+                  value={studentName}
+                  onChangeText={setStudentName}
+                />
 
-        <TextInput
-          style={styles.input}
-          placeholder="Số điện thoại"
-          value={phone}
-          onChangeText={(val) => validateField('phone', val)}
-          keyboardType="numeric"
-        />
-        {errors.phone && <Text style={styles.error}>{errors.phone}</Text>}
+                <Text style={styles.inputLabel}>Bé đang học lớp mấy?</Text>
+                <View style={styles.gradeButtonRow}>
+                  {['Lớp 1', 'Lớp 2', 'Lớp 3', 'Lớp 4', 'Lớp 5'].map((item) => (
+                    <Pressable
+                      key={item}
+                      style={[
+                        styles.gradePill,
+                        grade === item && styles.gradePillActive,
+                      ]}
+                      onPress={() => setGrade(item)}
+                    >
+                      <Text
+                        style={[
+                          styles.gradePillText,
+                          grade === item && styles.gradePillTextActive,
+                        ]}
+                      >
+                        {item}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
 
-        <TextInput
-          style={styles.input}
-          placeholder="Mật khẩu"
-          value={password}
-          onChangeText={(val) => validateField('password', val)}
-          secureTextEntry={true}
-        />
-        {errors.password && <Text style={styles.error}>{errors.password}</Text>}
+            <Text style={styles.inputLabel}>Tên tài khoản / Số điện thoại phụ huynh</Text>
+            <TextInput
+              style={styles.cuteInput}
+              placeholder="Nhập tên đăng nhập..."
+              placeholderTextColor="#C9AAB8"
+              value={account}
+              onChangeText={setAccount}
+              autoCapitalize="none"
+            />
 
-        <TouchableOpacity style={styles.button} onPress={submitForm}>
-          <Text style={styles.buttonText}>Xác nhận</Text>
-        </TouchableOpacity>
+            <Text style={styles.inputLabel}>Mật khẩu bí mật</Text>
+            <TextInput
+              style={styles.cuteInput}
+              placeholder="Nhập mật khẩu..."
+              placeholderTextColor="#C9AAB8"
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            {/* NÚT HÀNH ĐỘNG CHÍNH */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.mainSubmitBtn,
+                pressed && styles.btnPressed,
+              ]}
+              onPress={handleAuth}
+            >
+              <Text style={styles.mainSubmitBtnText}>
+                {authMode === 'login' ? 'Bắt Đầu Chơi Thôi! 🚀' : 'Tạo Tài Khoản Mới ✨'}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* KHỐI 4: GHI CHÚ PHỤ HUYNH */}
+          <Text style={styles.parentFootnote}>
+            💡 Ba mẹ có thể đồng hành và giám sát lịch sử chơi game của bé.
+          </Text>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
+// ==========================================
+// 4. BỐ CỤC STYLE (FLEXBOX, BO TRÒN DỄ THƯƠNG)
+// ==========================================
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    padding: 20,
-    backgroundColor: 'white'
+    backgroundColor: PIXEL_THEME.bgLight,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    color: 'blue',
-    textAlign: 'center'
+  flexContainer: {
+    flex: 1,
   },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 5,
-    padding: 10,
-    marginBottom: 5
-  },
-  error: {
-    color: 'red',
-    marginBottom: 10
-  },
-  button: {
-    backgroundColor: 'blue',
-    padding: 12,
-    borderRadius: 5,
+  scrollContent: {
+    paddingHorizontal: 22,
+    paddingVertical: 24,
     alignItems: 'center',
-    marginTop: 10
   },
-  buttonText: {
-    color: 'white',
-    fontWeight: 'bold'
-  }
+
+  // 1. Branding Mascot
+  brandingBox: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  mascotImage: {
+    width: 90,
+    height: 90,
+    marginBottom: 8,
+  },
+  appTitle: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: PIXEL_THEME.textTitle,
+    letterSpacing: 1,
+  },
+  appTagline: {
+    fontSize: 14,
+    color: PIXEL_THEME.textSub,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+
+  // 2. Chuyển Tab
+  tabSwitchWrapper: {
+    flexDirection: 'row',
+    backgroundColor: '#FFE3EC',
+    borderRadius: 30,
+    padding: 4,
+    width: '100%',
+    marginBottom: 16,
+  },
+  tabSwitchButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 26,
+    alignItems: 'center',
+  },
+  tabSwitchActive: {
+    backgroundColor: PIXEL_THEME.cardBg,
+    elevation: 2,
+    shadowColor: PIXEL_THEME.primaryPink,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+  },
+  tabSwitchText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: PIXEL_THEME.textSub,
+  },
+  tabSwitchTextActive: {
+    color: PIXEL_THEME.primaryPink,
+  },
+
+  // 3. Card Form
+  formCard: {
+    width: '100%',
+    backgroundColor: PIXEL_THEME.cardBg,
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 2,
+    borderColor: PIXEL_THEME.borderPink,
+    elevation: 3,
+    shadowColor: '#FFA4C0',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: PIXEL_THEME.textTitle,
+    marginBottom: 6,
+    marginTop: 10,
+  },
+  cuteInput: {
+    backgroundColor: PIXEL_THEME.inputBg,
+    borderWidth: 1.5,
+    borderColor: PIXEL_THEME.borderPink,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: PIXEL_THEME.textTitle,
+  },
+
+  // Chọn lớp học (Pills)
+  gradeButtonRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 6,
+  },
+  gradePill: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    backgroundColor: PIXEL_THEME.inputBg,
+    borderWidth: 1,
+    borderColor: PIXEL_THEME.borderPink,
+  },
+  gradePillActive: {
+    backgroundColor: PIXEL_THEME.accentYellow,
+    borderColor: '#F4B942',
+  },
+  gradePillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: PIXEL_THEME.textSub,
+  },
+  gradePillTextActive: {
+    color: '#654000',
+    fontWeight: 'bold',
+  },
+
+  // Nút hành động
+  mainSubmitBtn: {
+    backgroundColor: PIXEL_THEME.primaryPink,
+    borderRadius: 18,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 22,
+    elevation: 3,
+    shadowColor: PIXEL_THEME.primaryPink,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 4,
+  },
+  btnPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
+  },
+  mainSubmitBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+
+  // 4. Chân trang
+  parentFootnote: {
+    fontSize: 12,
+    color: PIXEL_THEME.textSub,
+    textAlign: 'center',
+    marginTop: 20,
+    lineHeight: 18,
+  },
 });
