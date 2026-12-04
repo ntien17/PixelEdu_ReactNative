@@ -10,7 +10,6 @@
 
 BEGIN;
 
-DROP POLICY IF EXISTS "Users can insert own lesson attempts" ON public.lesson_attempts;
 DROP POLICY IF EXISTS "Users can view own lesson attempts" ON public.lesson_attempts;
 
 DROP INDEX IF EXISTS public.idx_lesson_attempts_user_lesson_created;

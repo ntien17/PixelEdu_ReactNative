@@ -6,17 +6,26 @@
 --   3. Backfill dữ liệu cũ (chỉ các dòng completed = true) sang lesson_attempts.
 --
 -- QUAN TRỌNG:
---   - Hãy BACKUP bảng public.user_progress trên Supabase trước khi chạy!
---     Ví dụ: CREATE TABLE public.user_progress_backup AS SELECT * FROM public.user_progress;
+--   - Hãy BACKUP bảng public.user_progress trên Supabase trước khi chạy và bật RLS cho bảng backup:
+--     CREATE TABLE public.user_progress_backup AS SELECT * FROM public.user_progress;
+--     ALTER TABLE public.user_progress_backup ENABLE ROW LEVEL SECURITY;
 --   - Backend dùng SUPABASE_SERVICE_ROLE_KEY (service_role) nên bypass RLS khi ghi.
---     Các policy bên dưới chỉ cho role authenticated đọc/ghi đúng dữ liệu của mình,
---     không cấp quyền ghi cho anon.
+--     Mọi lệnh ghi vào lesson_attempts chỉ thực hiện qua backend (service_role);
+--     client chỉ được phép SELECT dữ liệu của chính mình, không cấp quyền cho anon.
 --
--- Câu lệnh kiểm tra KIỂU DỮ LIỆU lessons.id trước khi chạy:
---   SELECT data_type, udt_name
+-- Câu lệnh kiểm tra KIỂU DỮ LIỆU lessons.id và user_progress.lesson_id trước khi chạy:
+--   SELECT table_name, column_name, data_type, udt_name
 --   FROM information_schema.columns
---   WHERE table_schema = 'public' AND table_name = 'lessons' AND column_name = 'id';
+--   WHERE table_schema = 'public'
+--     AND ((table_name = 'lessons' AND column_name = 'id')
+--       OR (table_name = 'user_progress' AND column_name = 'lesson_id'));
 --   (Mặc định file này dùng uuid; nếu lessons.id là text thì đổi lesson_id sang text.)
+--
+-- Câu lệnh kiểm tra dòng mồ côi (lesson_id không còn tồn tại trong lessons) trước khi chạy:
+--   SELECT COUNT(*) AS orphan_completed_rows
+--   FROM public.user_progress up
+--   LEFT JOIN public.lessons l ON l.id = up.lesson_id
+--   WHERE up.completed = true AND l.id IS NULL;
 --
 -- Câu lệnh kiểm tra TRƯỚC khi chạy:
 --   SELECT
@@ -89,7 +98,7 @@ CREATE INDEX IF NOT EXISTS idx_lesson_attempts_user_created
 CREATE INDEX IF NOT EXISTS idx_lesson_attempts_user_lesson_created
   ON public.lesson_attempts (user_id, lesson_id, created_at DESC);
 
--- 5. Bật RLS (không cấp quyền cho anon; backend dùng service_role key)
+-- 5. Bật RLS (chỉ giữ policy SELECT cho authenticated; mọi lệnh ghi chỉ qua backend service_role)
 ALTER TABLE public.lesson_attempts ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Users can view own lesson attempts" ON public.lesson_attempts;
@@ -99,14 +108,7 @@ CREATE POLICY "Users can view own lesson attempts"
   TO authenticated
   USING (auth.uid() = user_id);
 
-DROP POLICY IF EXISTS "Users can insert own lesson attempts" ON public.lesson_attempts;
-CREATE POLICY "Users can insert own lesson attempts"
-  ON public.lesson_attempts
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (auth.uid() = user_id);
-
--- 6. Backfill an toàn (chỉ lấy user_progress.completed = true; chạy lại không nhân đôi)
+-- 6. Backfill an toàn (chỉ lấy user_progress.completed = true và lesson còn tồn tại; chạy lại không nhân đôi)
 INSERT INTO public.lesson_attempts (
   user_id,
   lesson_id,
@@ -131,6 +133,7 @@ SELECT
   '[]'::jsonb,
   COALESCE(up.completed_at, up.updated_at, up.created_at, now())
 FROM public.user_progress up
+JOIN public.lessons l ON l.id = up.lesson_id
 WHERE up.completed = true
   AND NOT EXISTS (
     SELECT 1
