@@ -68,8 +68,6 @@ const authMiddleware = async (req, res, next) => {
     // Lưu user vào request
     req.user = user;
 
-    console.log("Authenticated user:", user.email);
-
     next();
   } catch (error) {
     console.error("Auth middleware error:", error);

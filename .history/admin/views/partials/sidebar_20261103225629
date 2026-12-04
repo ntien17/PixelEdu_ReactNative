@@ -1,7 +1,0 @@
-<a
-  href="/users"
-  class="menu-link <%= activePage === 'users' ? 'active' : '' %>"
->
-  <i class="bi bi-people-fill"></i>
-  Quản lý người dùng
-</a>

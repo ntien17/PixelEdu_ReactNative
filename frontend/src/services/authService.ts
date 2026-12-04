@@ -114,10 +114,6 @@ export const signUpWithEmail = async (
  */
 export const signInWithEmail = async (email: string, password: string) => {
   try {
-    console.log("AUTH 1: Bắt đầu đăng nhập");
-
-    console.log("AUTH 2: Email:", email);
-
     /**
      * Gọi Backend
      */
@@ -138,14 +134,6 @@ export const signInWithEmail = async (email: string, password: string) => {
      * Đọc JSON từ Backend
      */
     const result = await response.json();
-
-    /**
-     * DEBUG RESPONSE
-     */
-    console.log("HTTP status:", response.status);
-
-    console.log("Response OK:", response.ok);
-
 
     /**
      * Backend trả lỗi
@@ -177,14 +165,10 @@ export const signInWithEmail = async (email: string, password: string) => {
       );
     }
 
-    console.log("AUTH 6: Session nhận được");
-
     /**
      * Lưu session vào AsyncStorage
      */
     await saveSession(result.data.session);
-
-    console.log("AUTH 7: Session đã được lưu");
 
     /**
      * Trả kết quả về LoginScreen

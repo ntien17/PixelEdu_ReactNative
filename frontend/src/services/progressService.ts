@@ -68,12 +68,6 @@ export const saveProgress = async (
 ): Promise<UserProgress> => {
   const headers = await getAuthHeaders();
 
-  console.log('PROGRESS API URL:', `${API_URL}/progress`);
-  console.log('PROGRESS HEADERS:', {
-    ...headers,
-    Authorization: 'Bearer ***',
-  });
-
   const body = {
     lessonId,
     score,
@@ -82,11 +76,6 @@ export const saveProgress = async (
     xpEarned,
     completed,
   };
-
-  console.log(
-    'PROGRESS BODY:',
-    body
-  );
 
   const response = await fetch(
     `${API_URL}/progress`,
@@ -97,17 +86,7 @@ export const saveProgress = async (
     }
   );
 
-  console.log(
-    'PROGRESS STATUS:',
-    response.status
-  );
-
   const result = await response.json();
-
-  console.log(
-    'PROGRESS RESPONSE:',
-    result
-  );
 
   if (!response.ok) {
     throw new Error(
