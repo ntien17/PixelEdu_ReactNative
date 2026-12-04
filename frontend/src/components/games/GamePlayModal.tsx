@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -27,6 +27,10 @@ import {
   TOUCH_TARGETS,
   TYPOGRAPHY,
 } from '../../constants/theme';
+import { calcQuestionPoints } from '../../utils/quizScoring';
+import ShakeView from '../ui/ShakeView';
+import PixelRunnerGame from './PixelRunnerGame';
+import WhackAMoleGame from './WhackAMoleGame';
 
 interface GamePlayModalProps {
   visible: boolean;
@@ -74,10 +78,10 @@ export default function GamePlayModal({
   const accent = ACCENT_THEMES[game.colorKey];
 
   const handleComplete = (score: number, maxScore: number) => {
-    setFinalScore(score);
+    setFinalScore(Math.round(score));
     setFinalMax(maxScore);
     setFinished(true);
-    onFinish(game.id, score, maxScore);
+    onFinish(game.id, Math.round(score), maxScore);
   };
 
   const handleReplay = () => {
@@ -152,9 +156,27 @@ export default function GamePlayModal({
         ) : (
           <ScrollView
             key={runKey}
-            contentContainerStyle={styles.playArea}
+            contentContainerStyle={[
+              styles.playArea,
+              (game.id === 'pixel_runner' || game.id === 'whack_a_mole') &&
+                styles.playAreaWide,
+            ]}
             showsVerticalScrollIndicator={false}
           >
+            {game.id === 'pixel_runner' && (
+              <PixelRunnerGame
+                grade={grade}
+                subject={subject}
+                onComplete={handleComplete}
+              />
+            )}
+            {game.id === 'whack_a_mole' && (
+              <WhackAMoleGame
+                grade={grade}
+                subject={subject}
+                onComplete={handleComplete}
+              />
+            )}
             {game.id === 'match_words' && (
               <MatchWordsGame
                 grade={grade}
@@ -230,6 +252,7 @@ function MatchWordsGame({
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
   const [wrongMsg, setWrongMsg] = useState('');
   const [mistakes, setMistakes] = useState(0);
+  const [shakeTriggers, setShakeTriggers] = useState<Record<string, number>>({});
 
   const handlePickRight = (pairId: string) => {
     if (!selectedLeft || matchedIds.includes(pairId)) return;
@@ -241,11 +264,15 @@ function MatchWordsGame({
       setWrongMsg('');
       if (next.length === pairs.length) {
         const score = Math.max(20, pairs.length * 20 - mistakes * 5);
-        onComplete(score, pairs.length * 20);
+        setTimeout(() => onComplete(score, pairs.length * 20), 600);
       }
     } else {
+      setShakeTriggers((prev) => ({
+        ...prev,
+        [pairId]: (prev[pairId] || 0) + 1,
+      }));
       setMistakes((m) => m + 1);
-      setWrongMsg('Chưa khớp! Thử lại nhé.');
+      setWrongMsg('Chưa khớp! Thử lại nhé (-5 điểm).');
       setSelectedLeft(null);
     }
   };
@@ -283,14 +310,15 @@ function MatchWordsGame({
           {rightList.map((p) => {
             const matched = matchedIds.includes(p.id);
             return (
-              <Pressable
-                key={p.id}
-                disabled={matched}
-                onPress={() => handlePickRight(p.id)}
-                style={[styles.matchCard, matched && styles.matchCardDone]}
-              >
-                <Text style={styles.matchText}>{p.right}</Text>
-              </Pressable>
+              <ShakeView key={p.id} shakeTrigger={shakeTriggers[p.id] || 0}>
+                <Pressable
+                  disabled={matched}
+                  onPress={() => handlePickRight(p.id)}
+                  style={[styles.matchCard, matched && styles.matchCardDone]}
+                >
+                  <Text style={styles.matchText}>{p.right}</Text>
+                </Pressable>
+              </ShakeView>
             );
           })}
         </View>
@@ -313,70 +341,105 @@ function FillBlankGame({
 }) {
   const items = useMemo(() => getFillBlankItems(grade, subject), [grade, subject]);
   const [idx, setIdx] = useState(0);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [solved, setSolved] = useState(false);
+  const [wrongChips, setWrongChips] = useState<string[]>([]);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [shakeMap, setShakeMap] = useState<Record<string, number>>({});
   const [score, setScore] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const item = items[idx];
-  const isCorrect = chosen !== null && chosen === item.answer;
 
-  const handleNext = () => {
-    const nextScore = score + (isCorrect ? 20 : 0);
-    if (idx < items.length - 1) {
+  const handlePickChip = (chip: string) => {
+    if (solved || wrongChips.includes(chip)) return;
+
+    if (chip === item.answer) {
+      const gained = calcQuestionPoints(wrongCount, 20);
+      const nextScore = score + gained;
+      setSolved(true);
       setScore(nextScore);
-      setIdx((i) => i + 1);
-      setChosen(null);
+
+      timerRef.current = setTimeout(() => {
+        if (idx < items.length - 1) {
+          setIdx((i) => i + 1);
+          setSolved(false);
+          setWrongChips([]);
+          setWrongCount(0);
+        } else {
+          onComplete(nextScore, items.length * 20);
+        }
+      }, 850);
     } else {
-      onComplete(nextScore, items.length * 20);
+      setShakeMap((prev) => ({ ...prev, [chip]: (prev[chip] || 0) + 1 }));
+      setWrongChips((prev) => [...prev, chip]);
+      setWrongCount((c) => c + 1);
     }
   };
 
   return (
     <View style={styles.gameBox}>
       <Text style={styles.gameGuide}>
-        Câu {idx + 1}/{items.length} • Chọn từ đúng điền vào chỗ trống
+        Câu {idx + 1}/{items.length} • Điểm hiện tại: {Math.round(score)}
       </Text>
 
       <View style={[styles.promptCard, SHADOWS.sm]}>
         <Text style={styles.promptText}>
-          {item.prompt.replace('___', chosen ? `[ ${chosen} ]` : '_____')}
+          {item.prompt.replace('___', solved ? `[ ${item.answer} ]` : '_____')}
         </Text>
       </View>
 
       <View style={styles.chipsWrap}>
         {item.chips.map((chip) => {
-          const picked = chosen === chip;
-          const ok = chosen !== null && chip === item.answer;
-          const bad = picked && chip !== item.answer;
+          const ok = solved && chip === item.answer;
+          const bad = wrongChips.includes(chip);
           return (
-            <Pressable
-              key={chip}
-              disabled={chosen !== null}
-              onPress={() => setChosen(chip)}
-              style={[
-                styles.chipBtn,
-                ok && styles.chipCorrect,
-                bad && styles.chipWrong,
-              ]}
-            >
-              <Text style={styles.chipText}>{chip}</Text>
-            </Pressable>
+            <ShakeView key={chip} shakeTrigger={shakeMap[chip] || 0}>
+              <Pressable
+                disabled={solved || bad}
+                onPress={() => handlePickChip(chip)}
+                style={[
+                  styles.chipBtn,
+                  ok && styles.chipCorrect,
+                  bad && styles.chipWrong,
+                ]}
+              >
+                <Text style={styles.chipText}>{chip}</Text>
+              </Pressable>
+            </ShakeView>
           );
         })}
       </View>
 
-      {chosen !== null && (
-        <View style={[styles.explainBox, isCorrect ? styles.explainOk : styles.explainErr]}>
+      {solved ? (
+        <View style={[styles.explainBox, styles.explainOk]}>
           <Text style={styles.explainTitle}>
-            {isCorrect ? '🎉 Chính xác!' : `❌ Đáp án đúng: ${item.answer}`}
+            🎉 Chính xác! Đang chuyển câu tiếp theo...
           </Text>
           <Text style={styles.explainText}>💡 {item.explanation}</Text>
-          <Pressable style={styles.nextBtn} onPress={handleNext}>
-            <Text style={styles.nextBtnText}>
-              {idx < items.length - 1 ? 'Câu tiếp theo →' : 'Xem kết quả 🎉'}
-            </Text>
-          </Pressable>
         </View>
-      )}
+      ) : wrongCount > 0 ? (
+        <View style={[styles.explainBox, styles.explainErr]}>
+          <Text style={styles.explainTitle}>
+            ❌ Chưa đúng (lần {wrongCount}) — Hãy chọn lại!
+          </Text>
+          <Text style={styles.deductText}>
+            Điểm câu này còn {Math.round(calcQuestionPoints(wrongCount, 20))}/20 điểm.
+          </Text>
+          {wrongCount > 2 ? (
+            <Text style={styles.explainText}>💡 Gợi ý: {item.explanation}</Text>
+          ) : (
+            <Text style={styles.hintLocked}>
+              (Sai quá 2 lần sẽ hiện gợi ý đáp án)
+            </Text>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -396,43 +459,64 @@ function DragDropCardsGame({
   const items = useMemo(() => getDragDropItems(grade, subject), [grade, subject]);
   const [idx, setIdx] = useState(0);
   const [placed, setPlaced] = useState<string[]>([]);
-  const [checked, setChecked] = useState(false);
+  const [solved, setSolved] = useState(false);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [trayShake, setTrayShake] = useState(0);
   const [score, setScore] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const item = items[idx];
   const pool = useMemo(() => shuffleArray(item.slots), [item]);
   const available = pool.filter((card) => !placed.includes(card));
-  const isCorrect =
-    checked &&
-    placed.length === item.correctOrder.length &&
-    placed.every((v, i) => v === item.correctOrder[i]);
 
   const handlePlace = (card: string) => {
-    if (checked || placed.includes(card)) return;
+    if (solved || placed.includes(card)) return;
     setPlaced((prev) => [...prev, card]);
   };
 
   const handleRemove = (card: string) => {
-    if (checked) return;
+    if (solved) return;
     setPlaced((prev) => prev.filter((c) => c !== card));
   };
 
-  const handleNext = () => {
-    const nextScore = score + (isCorrect ? 30 : 0);
-    if (idx < items.length - 1) {
+  const handleCheck = () => {
+    if (solved) return;
+    const isCorrect =
+      placed.length === item.correctOrder.length &&
+      placed.every((v, i) => v === item.correctOrder[i]);
+
+    if (isCorrect) {
+      const gained = calcQuestionPoints(wrongCount, 30);
+      const nextScore = score + gained;
+      setSolved(true);
       setScore(nextScore);
-      setIdx((i) => i + 1);
-      setPlaced([]);
-      setChecked(false);
+
+      timerRef.current = setTimeout(() => {
+        if (idx < items.length - 1) {
+          setIdx((i) => i + 1);
+          setPlaced([]);
+          setSolved(false);
+          setWrongCount(0);
+        } else {
+          onComplete(nextScore, items.length * 30);
+        }
+      }, 900);
     } else {
-      onComplete(nextScore, items.length * 30);
+      setTrayShake((s) => s + 1);
+      setWrongCount((c) => c + 1);
     }
   };
 
   return (
     <View style={styles.gameBox}>
       <Text style={styles.gameGuide}>
-        Thử thách {idx + 1}/{items.length} • Chạm các thẻ bên dưới để xếp vào khay theo đúng thứ tự
+        Thử thách {idx + 1}/{items.length} • Chạm các thẻ để xếp đúng thứ tự
       </Text>
 
       <View style={[styles.promptCard, SHADOWS.sm]}>
@@ -440,23 +524,25 @@ function DragDropCardsGame({
       </View>
 
       <Text style={styles.subLabel}>Khay đáp án (chạm thẻ để bỏ ra):</Text>
-      <View style={styles.dropTray}>
-        {placed.length === 0 ? (
-          <Text style={styles.trayPlaceholder}>Chạm các thẻ bên dưới để xếp vào đây...</Text>
-        ) : (
-          placed.map((card, i) => (
-            <Pressable
-              key={`${card}-${i}`}
-              onPress={() => handleRemove(card)}
-              style={styles.placedCard}
-            >
-              <Text style={styles.placedCardText}>
-                {i + 1}. {card}
-              </Text>
-            </Pressable>
-          ))
-        )}
-      </View>
+      <ShakeView shakeTrigger={trayShake}>
+        <View style={styles.dropTray}>
+          {placed.length === 0 ? (
+            <Text style={styles.trayPlaceholder}>Chạm các thẻ bên dưới để xếp vào đây...</Text>
+          ) : (
+            placed.map((card, i) => (
+              <Pressable
+                key={`${card}-${i}`}
+                onPress={() => handleRemove(card)}
+                style={styles.placedCard}
+              >
+                <Text style={styles.placedCardText}>
+                  {i + 1}. {card}
+                </Text>
+              </Pressable>
+            ))
+          )}
+        </View>
+      </ShakeView>
 
       <Text style={styles.subLabel}>Kho thẻ:</Text>
       <View style={styles.chipsWrap}>
@@ -471,10 +557,10 @@ function DragDropCardsGame({
         ))}
       </View>
 
-      {!checked ? (
+      {!solved ? (
         <Pressable
           disabled={placed.length < item.correctOrder.length}
-          onPress={() => setChecked(true)}
+          onPress={handleCheck}
           style={[
             styles.nextBtn,
             placed.length < item.correctOrder.length && styles.disabledBtn,
@@ -482,21 +568,34 @@ function DragDropCardsGame({
         >
           <Text style={styles.nextBtnText}>Kiểm tra đáp án</Text>
         </Pressable>
-      ) : (
-        <View style={[styles.explainBox, isCorrect ? styles.explainOk : styles.explainErr]}>
+      ) : null}
+
+      {solved ? (
+        <View style={[styles.explainBox, styles.explainOk]}>
           <Text style={styles.explainTitle}>
-            {isCorrect
-              ? '🎉 Xếp thẻ hoàn hảo!'
-              : `❌ Thứ tự đúng: ${item.correctOrder.join(' → ')}`}
+            🎉 Xếp thẻ hoàn hảo! Đang chuyển tiếp...
           </Text>
           <Text style={styles.explainText}>💡 {item.explanation}</Text>
-          <Pressable style={styles.nextBtn} onPress={handleNext}>
-            <Text style={styles.nextBtnText}>
-              {idx < items.length - 1 ? 'Tiếp theo →' : 'Hoàn thành 🎉'}
-            </Text>
-          </Pressable>
         </View>
-      )}
+      ) : wrongCount > 0 ? (
+        <View style={[styles.explainBox, styles.explainErr]}>
+          <Text style={styles.explainTitle}>
+            ❌ Thứ tự chưa đúng (lần {wrongCount}) — Chạm thẻ trong khay để xếp lại!
+          </Text>
+          <Text style={styles.deductText}>
+            Điểm câu này còn {Math.round(calcQuestionPoints(wrongCount, 30))}/30 điểm.
+          </Text>
+          {wrongCount > 2 ? (
+            <Text style={styles.explainText}>
+              💡 Gợi ý thứ tự: {item.correctOrder.join(' → ')}
+            </Text>
+          ) : (
+            <Text style={styles.hintLocked}>
+              (Sai quá 2 lần sẽ hiện gợi ý thứ tự)
+            </Text>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -518,6 +617,10 @@ function QuickHandsGame({
   const [idx, setIdx] = useState(0);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
+  const [wrongOpts, setWrongOpts] = useState<string[]>([]);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [solved, setSolved] = useState(false);
+  const [shakeMap, setShakeMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (timeLeft <= 0) {
@@ -531,16 +634,30 @@ function QuickHandsGame({
   const item = items[idx % items.length];
 
   const handlePick = (opt: string) => {
-    const ok = opt === item.answer;
-    const nextCombo = ok ? combo + 1 : 0;
-    const nextScore = score + (ok ? 20 + combo * 5 : 0);
-    setCombo(nextCombo);
-    setScore(nextScore);
+    if (solved || wrongOpts.includes(opt)) return;
 
-    if (idx >= items.length - 1) {
-      onComplete(nextScore, items.length * 20);
+    if (opt === item.answer) {
+      const gained = calcQuestionPoints(wrongCount, 20) + combo * 3;
+      const nextScore = score + gained;
+      setSolved(true);
+      setCombo((c) => c + 1);
+      setScore(nextScore);
+
+      setTimeout(() => {
+        if (idx >= items.length - 1) {
+          onComplete(nextScore, items.length * 20);
+        } else {
+          setIdx((i) => i + 1);
+          setSolved(false);
+          setWrongOpts([]);
+          setWrongCount(0);
+        }
+      }, 550);
     } else {
-      setIdx((i) => i + 1);
+      setShakeMap((prev) => ({ ...prev, [opt]: (prev[opt] || 0) + 1 }));
+      setWrongOpts((prev) => [...prev, opt]);
+      setWrongCount((c) => c + 1);
+      setCombo(0);
     }
   };
 
@@ -554,7 +671,7 @@ function QuickHandsGame({
           <Text style={styles.statBadgeText}>🔥 Combo x{combo}</Text>
         </View>
         <View style={styles.statBadge}>
-          <Text style={styles.statBadgeText}>⭐ {score} điểm</Text>
+          <Text style={styles.statBadgeText}>⭐ {Math.round(score)} điểm</Text>
         </View>
       </View>
 
@@ -563,16 +680,39 @@ function QuickHandsGame({
       </View>
 
       <View style={styles.optionsList}>
-        {item.options.map((opt) => (
-          <Pressable
-            key={opt}
-            onPress={() => handlePick(opt)}
-            style={styles.optionBtn}
-          >
-            <Text style={styles.optionBtnText}>{opt}</Text>
-          </Pressable>
-        ))}
+        {item.options.map((opt) => {
+          const ok = solved && opt === item.answer;
+          const bad = wrongOpts.includes(opt);
+          return (
+            <ShakeView key={opt} shakeTrigger={shakeMap[opt] || 0}>
+              <Pressable
+                disabled={solved || bad}
+                onPress={() => handlePick(opt)}
+                style={[
+                  styles.optionBtn,
+                  ok && styles.chipCorrect,
+                  bad && styles.chipWrong,
+                ]}
+              >
+                <Text style={styles.optionBtnText}>{opt}</Text>
+              </Pressable>
+            </ShakeView>
+          );
+        })}
       </View>
+
+      {solved ? (
+        <Text style={styles.okBannerText}>🎉 Chính xác! Câu tiếp theo...</Text>
+      ) : wrongCount > 0 ? (
+        <View style={[styles.explainBox, styles.explainErr]}>
+          <Text style={styles.explainTitle}>
+            ❌ Chưa đúng (lần {wrongCount}) — Chọn lại nhanh nào!
+          </Text>
+          {wrongCount > 2 ? (
+            <Text style={styles.explainText}>💡 Gợi ý: {item.explanation}</Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -622,7 +762,7 @@ function MemoryFlipGame({
         setFlipped([]);
         if (nextMatched.length === cards.length / 2) {
           const finalScore = Math.max(40, 100 - moves * 5);
-          onComplete(finalScore, 100);
+          setTimeout(() => onComplete(finalScore, 100), 600);
         }
       } else {
         setLocked(true);
@@ -680,7 +820,9 @@ function GuessVocabGame({
   const items = useMemo(() => getVocabGuessItems(grade, subject), [grade, subject]);
   const [idx, setIdx] = useState(0);
   const [guess, setGuess] = useState<string[]>([]);
-  const [checked, setChecked] = useState(false);
+  const [solved, setSolved] = useState(false);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [wordShake, setWordShake] = useState(0);
   const [score, setScore] = useState(0);
 
   const item = items[idx];
@@ -688,30 +830,41 @@ function GuessVocabGame({
   const [usedIndices, setUsedIndices] = useState<number[]>([]);
 
   const builtWord = guess.join('');
-  const isCorrect = checked && builtWord === item.word;
 
   const pickLetter = (char: string, letterIdx: number) => {
-    if (checked || usedIndices.includes(letterIdx)) return;
+    if (solved || usedIndices.includes(letterIdx)) return;
     setGuess((g) => [...g, char]);
     setUsedIndices((u) => [...u, letterIdx]);
   };
 
   const clearGuess = () => {
-    if (checked) return;
+    if (solved) return;
     setGuess([]);
     setUsedIndices([]);
   };
 
-  const handleNext = () => {
-    const nextScore = score + (isCorrect ? 25 : 0);
-    if (idx < items.length - 1) {
+  const handleCheck = () => {
+    if (solved) return;
+    if (builtWord === item.word) {
+      const gained = calcQuestionPoints(wrongCount, 25);
+      const nextScore = score + gained;
+      setSolved(true);
       setScore(nextScore);
-      setIdx((i) => i + 1);
-      setGuess([]);
-      setUsedIndices([]);
-      setChecked(false);
+
+      setTimeout(() => {
+        if (idx < items.length - 1) {
+          setIdx((i) => i + 1);
+          setGuess([]);
+          setUsedIndices([]);
+          setSolved(false);
+          setWrongCount(0);
+        } else {
+          onComplete(nextScore, items.length * 25);
+        }
+      }, 850);
     } else {
-      onComplete(nextScore, items.length * 25);
+      setWordShake((s) => s + 1);
+      setWrongCount((c) => c + 1);
     }
   };
 
@@ -725,11 +878,13 @@ function GuessVocabGame({
         <Text style={styles.promptText}>{item.clue}</Text>
       </View>
 
-      <View style={styles.wordDisplay}>
-        <Text style={styles.wordDisplayText}>
-          {builtWord || '_ '.repeat(item.word.length).trim()}
-        </Text>
-      </View>
+      <ShakeView shakeTrigger={wordShake}>
+        <View style={styles.wordDisplay}>
+          <Text style={styles.wordDisplayText}>
+            {builtWord || '_ '.repeat(item.word.length).trim()}
+          </Text>
+        </View>
+      </ShakeView>
 
       <View style={styles.chipsWrap}>
         {letters.map((char, i) => {
@@ -737,7 +892,7 @@ function GuessVocabGame({
           return (
             <Pressable
               key={`${char}-${i}`}
-              disabled={used || checked}
+              disabled={used || solved}
               onPress={() => pickLetter(char, i)}
               style={[styles.letterTile, used && styles.disabledBtn]}
             >
@@ -747,7 +902,7 @@ function GuessVocabGame({
         })}
       </View>
 
-      {!checked ? (
+      {!solved ? (
         <View style={styles.rowActions}>
           <Pressable style={styles.secondaryBtn} onPress={clearGuess}>
             <Text style={styles.secondaryBtnText}>Xóa lại</Text>
@@ -759,23 +914,36 @@ function GuessVocabGame({
               { flex: 1 },
               guess.length < item.word.length && styles.disabledBtn,
             ]}
-            onPress={() => setChecked(true)}
+            onPress={handleCheck}
           >
             <Text style={styles.nextBtnText}>Kiểm tra</Text>
           </Pressable>
         </View>
-      ) : (
-        <View style={[styles.explainBox, isCorrect ? styles.explainOk : styles.explainErr]}>
+      ) : null}
+
+      {solved ? (
+        <View style={[styles.explainBox, styles.explainOk]}>
           <Text style={styles.explainTitle}>
-            {isCorrect ? '🎉 Tuyệt vời!' : `❌ Từ đúng là: ${item.word}`}
+            🎉 Tuyệt vời! Đang chuyển từ tiếp theo...
           </Text>
-          <Pressable style={styles.nextBtn} onPress={handleNext}>
-            <Text style={styles.nextBtnText}>
-              {idx < items.length - 1 ? 'Từ tiếp theo →' : 'Hoàn thành 🎉'}
-            </Text>
-          </Pressable>
         </View>
-      )}
+      ) : wrongCount > 0 ? (
+        <View style={[styles.explainBox, styles.explainErr]}>
+          <Text style={styles.explainTitle}>
+            ❌ Từ chưa đúng (lần {wrongCount}) — Bấm "Xóa lại" để ghép lại nhé!
+          </Text>
+          <Text style={styles.deductText}>
+            Điểm câu này còn {Math.round(calcQuestionPoints(wrongCount, 25))}/25 điểm.
+          </Text>
+          {wrongCount > 2 ? (
+            <Text style={styles.explainText}>💡 Gợi ý đáp án: {item.word}</Text>
+          ) : (
+            <Text style={styles.hintLocked}>
+              (Sai quá 2 lần sẽ hiện gợi ý từ đúng)
+            </Text>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -794,27 +962,51 @@ function QuizBattleGame({
 }) {
   const items = useMemo(() => getQuizItems(grade, subject), [grade, subject]);
   const [idx, setIdx] = useState(0);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [solved, setSolved] = useState(false);
+  const [wrongOpts, setWrongOpts] = useState<string[]>([]);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [shakeMap, setShakeMap] = useState<Record<string, number>>({});
   const [score, setScore] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const item = items[idx];
-  const isCorrect = chosen !== null && chosen === item.answer;
 
-  const handleNext = () => {
-    const nextScore = score + (isCorrect ? 20 : 0);
-    if (idx < items.length - 1) {
+  const handlePick = (opt: string) => {
+    if (solved || wrongOpts.includes(opt)) return;
+
+    if (opt === item.answer) {
+      const gained = calcQuestionPoints(wrongCount, 20);
+      const nextScore = score + gained;
+      setSolved(true);
       setScore(nextScore);
-      setIdx((i) => i + 1);
-      setChosen(null);
+
+      timerRef.current = setTimeout(() => {
+        if (idx < items.length - 1) {
+          setIdx((i) => i + 1);
+          setSolved(false);
+          setWrongOpts([]);
+          setWrongCount(0);
+        } else {
+          onComplete(nextScore, items.length * 20);
+        }
+      }, 850);
     } else {
-      onComplete(nextScore, items.length * 20);
+      setShakeMap((prev) => ({ ...prev, [opt]: (prev[opt] || 0) + 1 }));
+      setWrongOpts((prev) => [...prev, opt]);
+      setWrongCount((c) => c + 1);
     }
   };
 
   return (
     <View style={styles.gameBox}>
       <Text style={styles.gameGuide}>
-        Câu {idx + 1}/{items.length} • Điểm hiện tại: {score}
+        Câu {idx + 1}/{items.length} • Điểm hiện tại: {Math.round(score)}
       </Text>
 
       <View style={[styles.promptCard, SHADOWS.sm]}>
@@ -823,39 +1015,50 @@ function QuizBattleGame({
 
       <View style={styles.optionsList}>
         {item.options.map((opt) => {
-          const picked = chosen === opt;
-          const ok = chosen !== null && opt === item.answer;
-          const bad = picked && opt !== item.answer;
+          const ok = solved && opt === item.answer;
+          const bad = wrongOpts.includes(opt);
           return (
-            <Pressable
-              key={opt}
-              disabled={chosen !== null}
-              onPress={() => setChosen(opt)}
-              style={[
-                styles.optionBtn,
-                ok && styles.chipCorrect,
-                bad && styles.chipWrong,
-              ]}
-            >
-              <Text style={styles.optionBtnText}>{opt}</Text>
-            </Pressable>
+            <ShakeView key={opt} shakeTrigger={shakeMap[opt] || 0}>
+              <Pressable
+                disabled={solved || bad}
+                onPress={() => handlePick(opt)}
+                style={[
+                  styles.optionBtn,
+                  ok && styles.chipCorrect,
+                  bad && styles.chipWrong,
+                ]}
+              >
+                <Text style={styles.optionBtnText}>{opt}</Text>
+              </Pressable>
+            </ShakeView>
           );
         })}
       </View>
 
-      {chosen !== null && (
-        <View style={[styles.explainBox, isCorrect ? styles.explainOk : styles.explainErr]}>
+      {solved ? (
+        <View style={[styles.explainBox, styles.explainOk]}>
           <Text style={styles.explainTitle}>
-            {isCorrect ? '🎉 Chính xác!' : `❌ Đáp án đúng: ${item.answer}`}
+            🎉 Chính xác! Đang chuyển câu tiếp theo...
           </Text>
           <Text style={styles.explainText}>💡 {item.explanation}</Text>
-          <Pressable style={styles.nextBtn} onPress={handleNext}>
-            <Text style={styles.nextBtnText}>
-              {idx < items.length - 1 ? 'Câu tiếp theo →' : 'Hoàn thành 🎉'}
-            </Text>
-          </Pressable>
         </View>
-      )}
+      ) : wrongCount > 0 ? (
+        <View style={[styles.explainBox, styles.explainErr]}>
+          <Text style={styles.explainTitle}>
+            ❌ Chưa đúng (lần {wrongCount}) — Hãy chọn lại đáp án khác!
+          </Text>
+          <Text style={styles.deductText}>
+            Điểm câu này còn {Math.round(calcQuestionPoints(wrongCount, 20))}/20 điểm.
+          </Text>
+          {wrongCount > 2 ? (
+            <Text style={styles.explainText}>💡 Gợi ý: {item.explanation}</Text>
+          ) : (
+            <Text style={styles.hintLocked}>
+              (Sai quá 2 lần sẽ hiện gợi ý đáp án)
+            </Text>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -914,6 +1117,9 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  playAreaWide: {
+    maxWidth: 1120,
+  },
   gameBox: {
     gap: SPACING.md,
   },
@@ -925,6 +1131,12 @@ const styles = StyleSheet.create({
   errText: {
     ...TYPOGRAPHY.label,
     color: COLORS.dangerText,
+    textAlign: 'center',
+    fontWeight: '700',
+  },
+  okBannerText: {
+    ...TYPOGRAPHY.label,
+    color: COLORS.successText,
     textAlign: 'center',
     fontWeight: '700',
   },
@@ -997,6 +1209,7 @@ const styles = StyleSheet.create({
   chipWrong: {
     backgroundColor: COLORS.dangerLight,
     borderColor: COLORS.borderDanger,
+    opacity: 0.78,
   },
   chipText: {
     ...TYPOGRAPHY.label,
@@ -1007,7 +1220,7 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.lg,
     borderWidth: BORDERS.control,
     padding: SPACING.md,
-    gap: SPACING.sm,
+    gap: SPACING.xs,
   },
   explainOk: {
     backgroundColor: COLORS.successLight,
@@ -1025,6 +1238,15 @@ const styles = StyleSheet.create({
   explainText: {
     ...TYPOGRAPHY.body,
     color: COLORS.text,
+  },
+  deductText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.warningText,
+    fontWeight: '700',
+  },
+  hintLocked: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
   },
   nextBtn: {
     minHeight: TOUCH_TARGETS.comfortable,

@@ -19,6 +19,8 @@
 
 BEGIN;
 
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 -- 1. Bảng danh mục huy hiệu (achievements)
 CREATE TABLE IF NOT EXISTS public.achievements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

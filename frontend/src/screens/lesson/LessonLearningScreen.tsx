@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import ShakeView from "../../components/ui/ShakeView";
 import {
   BORDER_RADIUS,
   BORDERS,
@@ -27,6 +28,7 @@ import {
   type LessonQuestion,
 } from "../../services/lessonService";
 import { saveProgress } from "../../services/progressService";
+import { calcQuestionPoints } from "../../utils/quizScoring";
 
 export interface LessonReviewItem {
   id: number;
@@ -47,10 +49,25 @@ export default function LessonLearningScreen() {
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentQuestion, setCurrentQuestion] = useState(0);
-  const [answersMap, setAnswersMap] = useState<Record<number, string>>({});
+
+  // Đáp án cuối cùng đã chọn đúng cho từng câu
+  const [solvedMap, setSolvedMap] = useState<Record<number, string>>({});
+  // Các đáp án đã chọn sai của từng câu
+  const [wrongChoicesMap, setWrongChoicesMap] = useState<Record<number, string[]>>({});
+  // Số lần trả lời sai của từng câu
+  const [wrongCountsMap, setWrongCountsMap] = useState<Record<number, number>>({});
+  // Điểm đạt được cho từng câu (bị trừ khi sai)
+  const [earnedPointsMap, setEarnedPointsMap] = useState<Record<number, number>>({});
+  // Trigger hiệu ứng lắc theo key `${qIdx}::${option}`
+  const [shakeTriggers, setShakeTriggers] = useState<Record<string, number>>({});
+  // Trạng thái đang chúc mừng và chuẩn bị auto-next
+  const [celebrating, setCelebrating] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const handleBack = () => {
+    if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
     if (router.canGoBack()) router.back();
     else router.replace("/(tabs)/lessons");
   };
@@ -73,24 +90,33 @@ export default function LessonLearningScreen() {
     };
 
     void loadLesson();
+
+    return () => {
+      if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
+    };
   }, [id]);
 
   const questions: LessonQuestion[] = lesson?.content?.questions ?? [];
 
-  const { answeredCount, correctCount } = useMemo(() => {
+  const { answeredCount, correctCount, totalEarnedPoints } = useMemo(() => {
     let answered = 0;
     let correct = 0;
-    questions.forEach((q, idx) => {
-      const chosen = answersMap[idx];
-      if (chosen !== undefined) {
+    let points = 0;
+    questions.forEach((_q, idx) => {
+      if (solvedMap[idx] !== undefined) {
         answered += 1;
-        if (chosen === q.answer) {
-          correct += 1;
-        }
+        correct += 1;
+        points += earnedPointsMap[idx] ?? 1;
+      } else if ((wrongCountsMap[idx] || 0) > 0) {
+        answered += 1;
       }
     });
-    return { answeredCount: answered, correctCount: correct };
-  }, [answersMap, questions]);
+    return {
+      answeredCount: answered,
+      correctCount: correct,
+      totalEarnedPoints: points,
+    };
+  }, [solvedMap, wrongCountsMap, earnedPointsMap, questions]);
 
   if (loading) {
     return (
@@ -133,38 +159,42 @@ export default function LessonLearningScreen() {
   }
 
   const question = questions[currentQuestion];
-  const selectedAnswer = answersMap[currentQuestion] ?? null;
-  const isCurrentCorrect = selectedAnswer !== null && selectedAnswer === question.answer;
+  const isSolved = solvedMap[currentQuestion] !== undefined;
+  const wrongChoices = wrongChoicesMap[currentQuestion] || [];
+  const wrongCount = wrongCountsMap[currentQuestion] || 0;
+  const showHint = !isSolved && wrongCount > 2;
 
-  const handleSelectAnswer = (answer: string) => {
-    if (selectedAnswer !== null) return;
-    setAnswersMap((prev) => ({
-      ...prev,
-      [currentQuestion]: answer,
-    }));
-  };
-
-  const handleSubmit = async () => {
+  const submitLesson = async (
+    nextSolvedMap = solvedMap,
+    nextEarnedPointsMap = earnedPointsMap,
+  ) => {
     if (!lesson || saving) return;
 
-    const finalScore = correctCount;
-    const xpEarned = Math.round(
-      (finalScore / questions.length) * lesson.rewardXP,
-    );
+    let finalCorrect = 0;
+    let finalPoints = 0;
 
     const reviewItems: LessonReviewItem[] = questions.map((q, idx) => {
-      const chosen = answersMap[idx] ?? null;
+      const solvedAns = nextSolvedMap[idx];
+      const isOk = solvedAns === q.answer;
+      if (isOk) {
+        finalCorrect += 1;
+        finalPoints += nextEarnedPointsMap[idx] ?? 1;
+      }
+      const lastWrong = (wrongChoicesMap[idx] || []).slice(-1)[0] || null;
       return {
         id: q.id ?? idx + 1,
         index: idx + 1,
         question: q.question,
-        selectedAnswer: chosen,
+        selectedAnswer: isOk ? solvedAns : lastWrong,
         correctAnswer: q.answer,
-        isCorrect: chosen === q.answer,
-        explanation:
-          q.explanation || `Đáp án chính xác là "${q.answer}".`,
+        isCorrect: isOk,
+        explanation: q.explanation || `Đáp án chính xác là "${q.answer}".`,
       };
     });
+
+    const xpEarned = Math.round(
+      (finalPoints / questions.length) * lesson.rewardXP,
+    );
 
     setSaving(true);
     try {
@@ -175,9 +205,9 @@ export default function LessonLearningScreen() {
 
       const savedProgress = await saveProgress(
         lesson.id,
-        finalScore,
+        Math.round(finalPoints),
         questions.length,
-        finalScore,
+        finalCorrect,
         xpEarned,
         true,
       );
@@ -197,6 +227,49 @@ export default function LessonLearningScreen() {
     }
   };
 
+  const handleSelectAnswer = (option: string) => {
+    if (isSolved || celebrating || saving) return;
+    if (wrongChoices.includes(option)) return;
+
+    if (option === question.answer) {
+      const pts = calcQuestionPoints(wrongCount, 1);
+      const nextSolved = { ...solvedMap, [currentQuestion]: option };
+      const nextEarned = { ...earnedPointsMap, [currentQuestion]: pts };
+
+      setSolvedMap(nextSolved);
+      setEarnedPointsMap(nextEarned);
+      setCelebrating(true);
+
+      if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
+      autoNextTimerRef.current = setTimeout(() => {
+        setCelebrating(false);
+        if (currentQuestion < questions.length - 1) {
+          setCurrentQuestion((v) => v + 1);
+        } else {
+          void submitLesson(nextSolved, nextEarned);
+        }
+      }, 900);
+    } else {
+      const shakeKey = `${currentQuestion}::${option}`;
+      setShakeTriggers((prev) => ({
+        ...prev,
+        [shakeKey]: (prev[shakeKey] || 0) + 1,
+      }));
+      setWrongCountsMap((prev) => ({
+        ...prev,
+        [currentQuestion]: (prev[currentQuestion] || 0) + 1,
+      }));
+      setWrongChoicesMap((prev) => ({
+        ...prev,
+        [currentQuestion]: [...(prev[currentQuestion] || []), option],
+      }));
+    }
+  };
+
+  const earnedXpPreview = Math.round(
+    (totalEarnedPoints / questions.length) * lesson.rewardXP,
+  );
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
@@ -215,7 +288,7 @@ export default function LessonLearningScreen() {
 
           <Pressable
             style={[styles.submitHeaderBtn, saving && styles.disabledBtn]}
-            onPress={() => void handleSubmit()}
+            onPress={() => void submitLesson()}
             disabled={saving}
           >
             <Text style={styles.submitHeaderText}>
@@ -232,25 +305,30 @@ export default function LessonLearningScreen() {
           style={styles.pillsScroll}
         >
           {questions.map((q, idx) => {
-            const chosen = answersMap[idx];
+            const solved = solvedMap[idx] !== undefined;
+            const hasWrong = (wrongCountsMap[idx] || 0) > 0;
             const isActive = idx === currentQuestion;
-            const answered = chosen !== undefined;
-            const ok = answered && chosen === q.answer;
 
             return (
               <Pressable
                 key={q.id ?? idx}
-                onPress={() => setCurrentQuestion(idx)}
+                onPress={() => {
+                  if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
+                  setCelebrating(false);
+                  setCurrentQuestion(idx);
+                }}
                 style={[
                   styles.qPill,
-                  answered && (ok ? styles.qPillCorrect : styles.qPillWrong),
+                  solved && styles.qPillCorrect,
+                  !solved && hasWrong && styles.qPillWrong,
                   isActive && styles.qPillActive,
                 ]}
               >
                 <Text
                   style={[
                     styles.qPillText,
-                    answered && (ok ? styles.qPillTextCorrect : styles.qPillTextWrong),
+                    solved && styles.qPillTextCorrect,
+                    !solved && hasWrong && styles.qPillTextWrong,
                   ]}
                 >
                   {idx + 1}
@@ -264,9 +342,9 @@ export default function LessonLearningScreen() {
         <View style={styles.progressSection}>
           <View style={styles.progressHeader}>
             <Text style={styles.progressText}>
-              Câu {currentQuestion + 1} / {questions.length} • Đã trả lời {answeredCount}/{questions.length}
+              Câu {currentQuestion + 1} / {questions.length} • Đúng {correctCount}/{questions.length}
             </Text>
-            <Text style={styles.progressScore}>⭐ {correctCount} đúng</Text>
+            <Text style={styles.progressScore}>⭐ ~{earnedXpPreview} XP</Text>
           </View>
 
           <View style={styles.progressBar}>
@@ -281,76 +359,89 @@ export default function LessonLearningScreen() {
 
         {/* QUESTION */}
         <View style={[styles.questionCard, SHADOWS.sm]}>
-          <Text style={styles.questionNumber}>CÂU HỎI {currentQuestion + 1}</Text>
+          <View style={styles.questionTopRow}>
+            <Text style={styles.questionNumber}>CÂU HỎI {currentQuestion + 1}</Text>
+            {wrongCount > 0 && !isSolved ? (
+              <Text style={styles.deductBadge}>
+                Điểm câu này: {Math.round(calcQuestionPoints(wrongCount, 100))}%
+              </Text>
+            ) : null}
+          </View>
           <Text style={styles.questionText}>{question.question}</Text>
         </View>
 
-        {/* OPTIONS */}
+        {/* OPTIONS WITH SHAKE */}
         <View style={styles.options}>
           {question.options.map((option, index) => {
-            const isSelected = selectedAnswer === option;
-            const isCorrectOption =
-              selectedAnswer !== null && option === question.answer;
-            const isWrongOption = isSelected && option !== question.answer;
+            const isCorrectOption = isSolved && option === question.answer;
+            const isWrongOption = wrongChoices.includes(option);
+            const shakeKey = `${currentQuestion}::${option}`;
 
             return (
-              <Pressable
-                key={`${option}-${index}`}
-                style={[
-                  styles.option,
-                  isSelected && styles.optionSelected,
-                  isCorrectOption && styles.optionCorrect,
-                  isWrongOption && styles.optionWrong,
-                ]}
-                onPress={() => handleSelectAnswer(option)}
-                disabled={selectedAnswer !== null}
-              >
-                <View style={styles.optionNumber}>
-                  <Text style={styles.optionNumberText}>
-                    {String.fromCharCode(65 + index)}
-                  </Text>
-                </View>
-
-                <Text
+              <ShakeView key={`${option}-${index}`} shakeTrigger={shakeTriggers[shakeKey] || 0}>
+                <Pressable
                   style={[
-                    styles.optionText,
-                    isCorrectOption && styles.correctText,
-                    isWrongOption && styles.wrongText,
+                    styles.option,
+                    isCorrectOption && styles.optionCorrect,
+                    isWrongOption && styles.optionWrong,
                   ]}
+                  onPress={() => handleSelectAnswer(option)}
+                  disabled={isSolved || isWrongOption || celebrating}
                 >
-                  {option}
-                </Text>
+                  <View style={styles.optionNumber}>
+                    <Text style={styles.optionNumberText}>
+                      {String.fromCharCode(65 + index)}
+                    </Text>
+                  </View>
 
-                {isCorrectOption && <Text>✅</Text>}
-                {isWrongOption && <Text>❌</Text>}
-              </Pressable>
+                  <Text
+                    style={[
+                      styles.optionText,
+                      isCorrectOption && styles.correctText,
+                      isWrongOption && styles.wrongText,
+                    ]}
+                  >
+                    {option}
+                  </Text>
+
+                  {isCorrectOption && <Text>✅</Text>}
+                  {isWrongOption && <Text>❌</Text>}
+                </Pressable>
+              </ShakeView>
             );
           })}
         </View>
 
-        {/* INSTANT FEEDBACK & EXPLANATION */}
-        {selectedAnswer !== null ? (
-          <View
-            style={[
-              styles.explanationBox,
-              isCurrentCorrect ? styles.explanationCorrect : styles.explanationWrong,
-            ]}
-          >
-            <Text
-              style={[
-                styles.explanationTitle,
-                isCurrentCorrect ? styles.correctText : styles.wrongText,
-              ]}
-            >
-              {isCurrentCorrect
-                ? "🎉 Chính xác!"
-                : `❌ Chưa đúng — Đáp án đúng là: ${question.answer}`}
+        {/* CELEBRATE WHEN CORRECT */}
+        {isSolved ? (
+          <View style={[styles.explanationBox, styles.explanationCorrect]}>
+            <Text style={[styles.explanationTitle, styles.correctText]}>
+              🎉 Chính xác! {celebrating ? "Đang chuyển câu tiếp theo..." : "Tuyệt vời!"}
             </Text>
             <Text style={styles.explanationBody}>
               💡 Giải thích:{" "}
               {question.explanation ||
-                `Đáp án chính xác cho câu hỏi này là "${question.answer}".`}
+                `Đáp án chính xác là "${question.answer}".`}
             </Text>
+          </View>
+        ) : wrongCount > 0 ? (
+          /* WRONG FEEDBACK: ONLY SHOW HINT IF wrongCount > 2 */
+          <View style={[styles.explanationBox, styles.explanationWrong]}>
+            <Text style={[styles.explanationTitle, styles.wrongText]}>
+              ❌ Chưa đúng (lần {wrongCount}) — Hãy chọn lại đáp án khác nhé!
+            </Text>
+            <Text style={styles.deductNote}>
+              Điểm câu này hiện còn {Math.round(calcQuestionPoints(wrongCount, 100))}% do trả lời sai.
+            </Text>
+            {showHint ? (
+              <Text style={styles.explanationBody}>
+                💡 Gợi ý đáp án: {question.explanation || `Đáp án bắt đầu bằng "${question.answer.slice(0, 3)}..."`}
+              </Text>
+            ) : (
+              <Text style={styles.hintLockedNote}>
+                (Trả lời sai quá 2 lần sẽ mở khóa gợi ý đáp án)
+              </Text>
+            )}
           </View>
         ) : null}
 
@@ -361,7 +452,11 @@ export default function LessonLearningScreen() {
               styles.navSecondaryBtn,
               currentQuestion === 0 && styles.disabledBtn,
             ]}
-            onPress={() => setCurrentQuestion((v) => Math.max(0, v - 1))}
+            onPress={() => {
+              if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
+              setCelebrating(false);
+              setCurrentQuestion((v) => Math.max(0, v - 1));
+            }}
             disabled={currentQuestion === 0}
           >
             <Text style={styles.navSecondaryText}>← Câu trước</Text>
@@ -370,16 +465,18 @@ export default function LessonLearningScreen() {
           {currentQuestion < questions.length - 1 ? (
             <Pressable
               style={styles.navPrimaryBtn}
-              onPress={() =>
-                setCurrentQuestion((v) => Math.min(questions.length - 1, v + 1))
-              }
+              onPress={() => {
+                if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
+                setCelebrating(false);
+                setCurrentQuestion((v) => Math.min(questions.length - 1, v + 1));
+              }}
             >
               <Text style={styles.navPrimaryText}>Câu tiếp theo →</Text>
             </Pressable>
           ) : (
             <Pressable
               style={[styles.navPrimaryBtn, saving && styles.disabledBtn]}
-              onPress={() => void handleSubmit()}
+              onPress={() => void submitLesson()}
               disabled={saving}
             >
               <Text style={styles.navPrimaryText}>
@@ -392,7 +489,7 @@ export default function LessonLearningScreen() {
         {/* ALWAYS-AVAILABLE SUBMIT BUTTON */}
         <Pressable
           style={[styles.earlySubmitBtn, saving && styles.disabledBtn]}
-          onPress={() => void handleSubmit()}
+          onPress={() => void submitLesson()}
           disabled={saving}
         >
           <Text style={styles.earlySubmitText}>
@@ -573,11 +670,25 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.md,
   },
+  questionTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: SPACING.xs,
+  },
   questionNumber: {
     ...TYPOGRAPHY.caption,
     color: COLORS.textBrand,
     fontWeight: "700",
-    marginBottom: SPACING.xs,
+  },
+  deductBadge: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.warningText,
+    backgroundColor: COLORS.warningLight,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xxs,
+    borderRadius: BORDER_RADIUS.pill,
+    fontWeight: "700",
   },
   questionText: {
     ...TYPOGRAPHY.title,
@@ -598,9 +709,6 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGETS.large,
     gap: SPACING.md,
   },
-  optionSelected: {
-    borderColor: COLORS.borderFocus,
-  },
   optionCorrect: {
     backgroundColor: COLORS.successLight,
     borderColor: COLORS.borderSuccess,
@@ -608,6 +716,7 @@ const styles = StyleSheet.create({
   optionWrong: {
     backgroundColor: COLORS.dangerLight,
     borderColor: COLORS.borderDanger,
+    opacity: 0.78,
   },
   optionNumber: {
     width: 32,
@@ -658,6 +767,15 @@ const styles = StyleSheet.create({
   explanationBody: {
     ...TYPOGRAPHY.body,
     color: COLORS.text,
+  },
+  deductNote: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.warningText,
+    fontWeight: "600",
+  },
+  hintLockedNote: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
   },
   navRow: {
     flexDirection: "row",

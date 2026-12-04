@@ -29,9 +29,9 @@ import { styles } from './ProfileScreen.styles';
 type ActiveModal = 'avatar' | 'name' | 'grade' | 'badges' | null;
 
 function formatJoinedDate(dateStr?: string | null): string {
-  if (!dateStr) return 'HÃ´m nay';
+  if (!dateStr) return 'Hôm nay';
   const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return 'HÃ´m nay';
+  if (Number.isNaN(date.getTime())) return 'Hôm nay';
   return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
 }
 
@@ -64,7 +64,7 @@ export default function ProfileScreen() {
       }
       setProgress(progressData);
     } catch (err: any) {
-      setError(err?.message || 'KhÃ´ng thá»ƒ táº£i thÃ´ng tin há»“ sÆ¡.');
+      setError(err?.message || 'Không thể tải thông tin hồ sơ.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -87,15 +87,15 @@ export default function ProfileScreen() {
     profile?.fullName ||
     displayMeta?.full_name ||
     session?.user?.email?.split('@')[0] ||
-    'Há»c sinh';
+    'Học sinh';
   const nickname =
     profile?.nickname ||
     displayMeta?.nickname ||
     profile?.fullName ||
     displayMeta?.full_name ||
     studentName;
-  const currentGrade = (profile?.grade || displayMeta?.grade || 'Lá»›p 1') as GradeName;
-  const avatar = profile?.avatar || displayMeta?.avatar || 'ðŸ·';
+  const currentGrade = (profile?.grade || displayMeta?.grade || 'Lớp 1') as GradeName;
+  const avatar = profile?.avatar || displayMeta?.avatar || '🐷';
   const email = profile?.email || session?.user?.email || '';
   const joinedDate = formatJoinedDate(profile?.createdAt || session?.user?.created_at);
   const studentId = profile?.id || session?.user?.id || 'pixeledu-student';
@@ -112,8 +112,8 @@ export default function ProfileScreen() {
     const badges = completed
       .map((item) => ({
         id: item.lessonId,
-        title: item.lesson?.title || 'BÃ i há»c',
-        badge: item.lesson?.badge || 'ðŸ…',
+        title: item.lesson?.title || 'Bài học',
+        badge: item.lesson?.badge || '🏅',
         grade: item.lesson?.grade || currentGrade,
       }))
       .filter((item) => Boolean(item.badge));
@@ -152,7 +152,7 @@ export default function ProfileScreen() {
       setActiveModal(null);
       setSuccessMsg(message);
     } catch (err: any) {
-      setError(err?.message || 'ChÆ°a thá»ƒ cáº­p nháº­t há»“ sÆ¡. Vui lÃ²ng thá»­ láº¡i.');
+      setError(err?.message || 'Chưa thể cập nhật hồ sơ. Vui lòng thử lại.');
     } finally {
       setSaving(false);
     }
@@ -172,7 +172,7 @@ export default function ProfileScreen() {
     try {
       await logout();
     } catch {
-      setError('ChÆ°a thá»ƒ Ä‘Äƒng xuáº¥t. Vui lÃ²ng thá»­ láº¡i.');
+      setError('Chưa thể đăng xuất. Vui lòng thử lại.');
     } finally {
       setLoggingOut(false);
     }
@@ -194,7 +194,7 @@ export default function ProfileScreen() {
         <View style={styles.innerContainer}>
           {/* HEADER */}
           <View style={styles.pageHeader}>
-            <Text style={styles.pageTitle}>ðŸ‘¤ Há»“ SÆ¡</Text>
+            <Text style={styles.pageTitle}>👤 Hồ Sơ</Text>
             {loading ? <ActivityIndicator size="small" color={COLORS.primary} /> : null}
           </View>
 
@@ -216,7 +216,7 @@ export default function ProfileScreen() {
               <Pressable
                 onPress={() => setActiveModal('avatar')}
                 accessibilityRole="button"
-                accessibilityLabel="Äá»•i avatar"
+                accessibilityLabel="Đổi avatar"
                 style={[styles.avatarCircle, { backgroundColor: ACCENT_THEMES.blue.badgeBg }]}
               >
                 <Text style={styles.avatarEmoji}>{avatar}</Text>
@@ -243,23 +243,23 @@ export default function ProfileScreen() {
 
             <View style={styles.infoList}>
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>TÃªn hiá»ƒn thá»‹</Text>
+                <Text style={styles.infoLabel}>Tên hiển thị</Text>
                 <Text style={styles.infoValue}>{studentName}</Text>
               </View>
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Biá»‡t danh</Text>
+                <Text style={styles.infoLabel}>Biệt danh</Text>
                 <Text style={styles.infoValue}>{nickname}</Text>
               </View>
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Lá»›p há»c</Text>
+                <Text style={styles.infoLabel}>Lớp học</Text>
                 <Text style={styles.infoValue}>{currentGrade}</Text>
               </View>
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>NgÃ y tham gia</Text>
+                <Text style={styles.infoLabel}>Ngày tham gia</Text>
                 <Text style={styles.infoValue}>{joinedDate}</Text>
               </View>
               <View style={[styles.infoRow, styles.infoRowLast]}>
-                <Text style={styles.infoLabel}>ID há»c sinh</Text>
+                <Text style={styles.infoLabel}>ID học sinh</Text>
                 <Text style={styles.infoValue}>{shortStudentId}</Text>
               </View>
             </View>
@@ -268,80 +268,80 @@ export default function ProfileScreen() {
           {/* LEARNING SHORTCUTS */}
           <View style={styles.menuGroup}>
             <MenuRow
-              icon="ðŸ†"
+              icon="🏆"
               iconBg={ACCENT_THEMES.orange.badgeBg}
-              title="Báº£ng thÃ nh tÃ­ch há»c táº­p"
-              subtitle={`${stats.completedCount} bÃ i hoÃ n thÃ nh â€¢ ${stats.totalXP} XP`}
+              title="Bảng thành tích học tập"
+              subtitle={`${stats.completedCount} bài hoàn thành • ${stats.totalXP} XP`}
               onPress={() => router.push('/(tabs)/progress')}
             />
             <MenuRow
-              icon="ðŸ“Š"
+              icon="📊"
               iconBg={ACCENT_THEMES.blue.badgeBg}
-              title="BÃ¡o cÃ¡o há»c táº­p"
-              subtitle={`ÄÃºng ${stats.totalCorrect} cÃ¢u â€¢ Äá»™ chÃ­nh xÃ¡c ${stats.accuracy}%`}
+              title="Báo cáo học tập"
+              subtitle={`Đúng ${stats.totalCorrect} câu • Độ chính xác ${stats.accuracy}%`}
               onPress={() => router.push('/(tabs)/progress')}
             />
             <MenuRow
-              icon="ðŸ“š"
+              icon="📚"
               iconBg={ACCENT_THEMES.green.badgeBg}
-              title="ChÆ°Æ¡ng trÃ¬nh há»c hiá»‡n táº¡i"
-              subtitle={`Xem cÃ¡c mÃ´n há»c cá»§a ${currentGrade}`}
+              title="Chương trình học hiện tại"
+              subtitle={`Xem các môn học của ${currentGrade}`}
               onPress={() =>
                 router.push({ pathname: '/(tabs)/lessons', params: { grade: currentGrade } })
               }
             />
             <MenuRow
-              icon="ðŸ…"
+              icon="🏅"
               iconBg={ACCENT_THEMES.purple.badgeBg}
-              title="Huy hiá»‡u Pixel & Bá»™ sÆ°u táº­p"
-              subtitle={`${stats.pixelBadges.earnedBadges.length}/${stats.pixelBadges.allBadges.length} Huy hiá»‡u Pixel â€¢ ${stats.badges.length} huy hiá»‡u bÃ i há»c`}
+              title="Huy hiệu Pixel & Bộ sưu tập"
+              subtitle={`${stats.pixelBadges.earnedBadges.length}/${stats.pixelBadges.allBadges.length} Huy hiệu Pixel • ${stats.badges.length} huy hiệu bài học`}
               onPress={() => setActiveModal('badges')}
             />
           </View>
 
           {/* SETTINGS CARD */}
           <View style={[styles.card, SHADOWS.sm]}>
-            <Text style={styles.sectionTitle}>âš™ï¸ CÃ i Ä‘áº·t</Text>
+            <Text style={styles.sectionTitle}>⚙️ Cài đặt</Text>
 
             <View style={styles.settingsList}>
               <MenuRow
-                icon="ðŸ–¼ï¸"
+                icon="🖼️"
                 iconBg={ACCENT_THEMES.blue.badgeBg}
-                title="Äá»•i avatar"
-                subtitle={`Avatar hiá»‡n táº¡i: ${avatar}`}
+                title="Đổi avatar"
+                subtitle={`Avatar hiện tại: ${avatar}`}
                 onPress={() => setActiveModal('avatar')}
                 compact
               />
               <MenuRow
-                icon="âœï¸"
+                icon="✏️"
                 iconBg={ACCENT_THEMES.orange.badgeBg}
-                title="Äá»•i tÃªn & biá»‡t danh"
+                title="Đổi tên & biệt danh"
                 subtitle={nickname}
                 onPress={openNameModal}
                 compact
               />
               <MenuRow
-                icon="ðŸŽ“"
+                icon="🎓"
                 iconBg={ACCENT_THEMES.purple.badgeBg}
-                title="Äá»•i lá»›p"
-                subtitle={`Äang há»c ${currentGrade} â€” chá»n láº¡i náº¿u chÆ°a Ä‘Ãºng`}
+                title="Đổi lớp"
+                subtitle={`Đang học ${currentGrade} — chọn lại nếu chưa đúng`}
                 onPress={() => setActiveModal('grade')}
                 compact
               />
               <View style={styles.staticRow}>
                 <View style={[styles.rowIconBox, { backgroundColor: COLORS.warningLight }]}>
-                  <Text style={styles.rowIconText}>ðŸ“§</Text>
+                  <Text style={styles.rowIconText}>📧</Text>
                 </View>
                 <View style={styles.rowContent}>
-                  <Text style={styles.rowTitle}>TÃ i khoáº£n</Text>
-                  <Text style={styles.rowSubtitle}>{email || 'ChÆ°a cÃ³ email'}</Text>
+                  <Text style={styles.rowTitle}>Tài khoản</Text>
+                  <Text style={styles.rowSubtitle}>{email || 'Chưa có email'}</Text>
                 </View>
               </View>
               <MenuRow
-                icon="ðŸšª"
+                icon="🚪"
                 iconBg={COLORS.dangerLight}
-                title={loggingOut ? 'Äang Ä‘Äƒng xuáº¥t...' : 'ÄÄƒng xuáº¥t'}
-                subtitle={`Dá»¯ liá»‡u há»c cá»§a ${nickname} váº«n Ä‘Æ°á»£c giá»¯`}
+                title={loggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
+                subtitle={`Dữ liệu học của ${nickname} vẫn được giữ`}
                 onPress={() => void handleLogout()}
                 danger
                 compact
@@ -355,7 +355,7 @@ export default function ProfileScreen() {
         visible={activeModal === 'avatar'}
         currentAvatar={avatar}
         saving={saving}
-        onSelect={(item) => void handleSaveProfile({ avatar: item }, 'ÄÃ£ cáº­p nháº­t avatar má»›i!')}
+        onSelect={(item) => void handleSaveProfile({ avatar: item }, 'Đã cập nhật avatar mới!')}
         onClose={() => setActiveModal(null)}
       />
 
@@ -372,7 +372,7 @@ export default function ProfileScreen() {
               fullName: fullNameInput.trim() || studentName,
               nickname: nicknameInput.trim() || fullNameInput.trim() || nickname,
             },
-            'ÄÃ£ cáº­p nháº­t tÃªn vÃ  biá»‡t danh!',
+            'Đã cập nhật tên và biệt danh!',
           )
         }
         onClose={() => setActiveModal(null)}
@@ -383,7 +383,7 @@ export default function ProfileScreen() {
         currentGrade={currentGrade}
         saving={saving}
         onSelect={(grade) =>
-          void handleSaveProfile({ grade }, `ÄÃ£ chuyá»ƒn sang ${grade}!`)
+          void handleSaveProfile({ grade }, `Đã chuyển sang ${grade}!`)
         }
         onClose={() => setActiveModal(null)}
       />
@@ -437,7 +437,7 @@ function MenuRow({
           {subtitle}
         </Text>
       </View>
-      <Text style={[styles.chevron, danger && styles.rowTitleDanger]}>â€º</Text>
+      <Text style={[styles.chevron, danger && styles.rowTitleDanger]}>›</Text>
     </Pressable>
   );
 }

@@ -49,6 +49,8 @@
 
 BEGIN;
 
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 -- 1. Thêm cột stars vào user_progress (giữ nguyên xp_earned cũ)
 ALTER TABLE public.user_progress
   ADD COLUMN IF NOT EXISTS stars integer NOT NULL DEFAULT 0;

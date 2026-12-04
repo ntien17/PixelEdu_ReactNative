@@ -55,7 +55,7 @@ export default function ProgressScreen() {
 
       setError(
         error?.message ||
-          'KhÃ´ng thá»ƒ táº£i tiáº¿n Ä‘á»™ há»c táº­p'
+          'Không thể tải tiến độ học tập'
       );
     } finally {
       setLoading(false);
@@ -136,7 +136,7 @@ export default function ProgressScreen() {
         />
 
         <Text style={styles.loadingText}>
-          Äang táº£i tiáº¿n Ä‘á»™...
+          Đang tải tiến độ...
         </Text>
       </View>
     );
@@ -158,12 +158,12 @@ export default function ProgressScreen() {
           style={styles.backButton}
         >
           <Text style={styles.backText}>
-            â€¹
+            ‹
           </Text>
         </Pressable>
 
         <Text style={styles.headerTitle}>
-          Tiáº¿n Ä‘á»™ há»c táº­p
+          Tiến độ học tập
         </Text>
 
         <View style={styles.headerSpace} />
@@ -188,11 +188,11 @@ export default function ProgressScreen() {
           <View style={styles.errorCard}>
 
             <Text style={styles.errorIcon}>
-              ðŸ˜¿
+              😿
             </Text>
 
             <Text style={styles.errorTitle}>
-              KhÃ´ng thá»ƒ táº£i dá»¯ liá»‡u
+              Không thể tải dữ liệu
             </Text>
 
             <Text style={styles.errorText}>
@@ -204,7 +204,7 @@ export default function ProgressScreen() {
               onPress={loadProgress}
             >
               <Text style={styles.retryText}>
-                Thá»­ láº¡i
+                Thử lại
               </Text>
             </Pressable>
 
@@ -216,17 +216,17 @@ export default function ProgressScreen() {
             <View style={styles.heroCard}>
 
               <Text style={styles.heroEmoji}>
-                ðŸ“š
+                📚
               </Text>
 
               <View style={styles.heroInfo}>
 
                 <Text style={styles.heroTitle}>
-                  HÃ nh trÃ¬nh há»c táº­p
+                  Hành trình học tập
                 </Text>
 
                 <Text style={styles.heroSubtitle}>
-                  Cá»‘ gáº¯ng thÃªm má»™t chÃºt má»—i ngÃ y nhÃ©!
+                  Cố gắng thêm một chút mỗi ngày nhé!
                 </Text>
 
               </View>
@@ -240,7 +240,7 @@ export default function ProgressScreen() {
               <View style={styles.statCard}>
 
                 <Text style={styles.statEmoji}>
-                  â­
+                  ⭐
                 </Text>
 
                 <Text style={styles.statValue}>
@@ -248,7 +248,7 @@ export default function ProgressScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  XP Ä‘áº¡t Ä‘Æ°á»£c
+                  XP đạt được
                 </Text>
 
               </View>
@@ -257,7 +257,7 @@ export default function ProgressScreen() {
               <View style={styles.statCard}>
 
                 <Text style={styles.statEmoji}>
-                  ðŸ“–
+                  📖
                 </Text>
 
                 <Text style={styles.statValue}>
@@ -265,7 +265,7 @@ export default function ProgressScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  BÃ i hoÃ n thÃ nh
+                  Bài hoàn thành
                 </Text>
 
               </View>
@@ -274,7 +274,7 @@ export default function ProgressScreen() {
               <View style={styles.statCard}>
 
                 <Text style={styles.statEmoji}>
-                  ðŸŽ¯
+                  🎯
                 </Text>
 
                 <Text style={styles.statValue}>
@@ -282,7 +282,7 @@ export default function ProgressScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  Äá»™ chÃ­nh xÃ¡c
+                  Độ chính xác
                 </Text>
 
               </View>
@@ -291,7 +291,7 @@ export default function ProgressScreen() {
               <View style={styles.statCard}>
 
                 <Text style={styles.statEmoji}>
-                  ðŸ“
+                  📝
                 </Text>
 
                 <Text style={styles.statValue}>
@@ -299,7 +299,7 @@ export default function ProgressScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  CÃ¢u Ä‘Ã£ lÃ m
+                  Câu đã làm
                 </Text>
 
               </View>
@@ -312,7 +312,7 @@ export default function ProgressScreen() {
               <View style={styles.sectionHeader}>
 
                 <Text style={styles.sectionTitle}>
-                  Tá»•ng quan
+                  Tổng quan
                 </Text>
 
                 <Text style={styles.percent}>
@@ -335,12 +335,12 @@ export default function ProgressScreen() {
               </View>
 
               <Text style={styles.progressDescription}>
-                {completedLessons} bÃ i Ä‘Ã£ hoÃ n thÃ nh
+                {completedLessons} bài đã hoàn thành
               </Text>
 
             </View>
 
-            {/* HUY HIá»†U PIXEL VINH DANH */}
+            {/* HUY HIỆU PIXEL VINH DANH */}
             <PixelBadgeBoard
               totalXP={totalXP}
               completedCount={completedLessons}
@@ -351,7 +351,7 @@ export default function ProgressScreen() {
             <View style={styles.lessonSection}>
 
               <Text style={styles.sectionTitle}>
-                BÃ i há»c Ä‘Ã£ thá»±c hiá»‡n
+                Bài học đã thực hiện
               </Text>
 
               {/* EMPTY */}
@@ -360,16 +360,16 @@ export default function ProgressScreen() {
                 <View style={styles.emptyCard}>
 
                   <Text style={styles.emptyEmoji}>
-                    ðŸŒ±
+                    🌱
                   </Text>
 
                   <Text style={styles.emptyTitle}>
-                    ChÆ°a cÃ³ tiáº¿n Ä‘á»™
+                    Chưa có tiến độ
                   </Text>
 
                   <Text style={styles.emptyText}>
-                    HÃ£y báº¯t Ä‘áº§u má»™t bÃ i há»c Ä‘á»ƒ
-                    theo dÃµi káº¿t quáº£ cá»§a báº¡n.
+                    Hãy bắt đầu một bài học để
+                    theo dõi kết quả của bạn.
                   </Text>
 
                   <Pressable
@@ -383,7 +383,7 @@ export default function ProgressScreen() {
                         styles.startButtonText
                       }
                     >
-                      Báº¯t Ä‘áº§u há»c
+                      Bắt đầu học
                     </Text>
                   </Pressable>
 
@@ -433,8 +433,8 @@ export default function ProgressScreen() {
                             }
                           >
                             {item.completed
-                              ? 'âœ“'
-                              : 'ðŸ“˜'}
+                              ? '✓'
+                              : '📘'}
                           </Text>
                         </View>
 
@@ -453,7 +453,7 @@ export default function ProgressScreen() {
                             numberOfLines={1}
                           >
                             {item.lesson?.title ||
-                              'BÃ i há»c khÃ´ng xÃ¡c Ä‘á»‹nh'}
+                              'Bài học không xác định'}
                           </Text>
 
                           {/* SUBJECT + GRADE */}
@@ -463,8 +463,8 @@ export default function ProgressScreen() {
                             }
                           >
                             {item.lesson?.subjectId ||
-                              'MÃ´n há»c'}{' '}
-                            â€¢{' '}
+                              'Môn học'}{' '}
+                            •{' '}
                             {item.lesson?.grade ||
                               ''}
                           </Text>
@@ -476,7 +476,7 @@ export default function ProgressScreen() {
                             }
                           >
                             {item.correctAnswers}/
-                            {item.totalQuestions} cÃ¢u Ä‘Ãºng
+                            {item.totalQuestions} câu đúng
                           </Text>
 
                         </View>
@@ -539,8 +539,8 @@ export default function ProgressScreen() {
                           }
                         >
                           {item.completed
-                            ? 'ÄÃ£ hoÃ n thÃ nh'
-                            : 'Äang há»c'}
+                            ? 'Đã hoàn thành'
+                            : 'Đang học'}
                         </Text>
 
                       </View>
@@ -552,7 +552,7 @@ export default function ProgressScreen() {
                             styles.completedAtText
                           }
                         >
-                          HoÃ n thÃ nh:{' '}
+                          Hoàn thành:{' '}
                           {new Date(
                             item.completedAt
                           ).toLocaleDateString(

@@ -6,6 +6,8 @@ import {
 import type { AccentColorKey } from './theme';
 
 export type GameModeId =
+  | 'pixel_runner'
+  | 'whack_a_mole'
   | 'match_words'
   | 'fill_blank'
   | 'drag_drop_cards'
@@ -63,6 +65,24 @@ export interface VocabGuessItem {
 }
 
 export const GAME_DEFINITIONS: GameDefinition[] = [
+  {
+    id: 'pixel_runner',
+    title: 'Pixel Runner: Săn Đáp Án',
+    subtitle: 'Chạy qua lại nhặt sao, năng lượng và bắt đáp án câu hỏi để nhận XP',
+    icon: '🏃',
+    colorKey: 'blue',
+    badgeText: 'PHIÊU LƯU',
+    supportedSubjects: ['all', 'math', 'vietnamese', 'english', 'science', 'history', 'geography'],
+  },
+  {
+    id: 'whack_a_mole',
+    title: 'Đập Chuột Tri Thức',
+    subtitle: 'Đập chuột nhận XP, nạp năng lượng, né bom và đập đúng chuột đáp án',
+    icon: '🔨',
+    colorKey: 'orange',
+    badgeText: 'ĐẬP CHUỘT',
+    supportedSubjects: ['all', 'math', 'vietnamese', 'english', 'science', 'history', 'geography'],
+  },
   {
     id: 'mixed_challenge',
     title: 'Đấu Trường Tổng Hợp',
