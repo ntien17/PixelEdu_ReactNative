@@ -4,6 +4,10 @@
 --   1. Tạo bảng public.achievements và public.user_achievements (UNIQUE user_id, achievement_id).
 --   2. Seed 3 huy hiệu hành vi mới (không seed first_lesson vì đã có "Tân Binh Pixel" ở client).
 --
+-- Ghi chú RLS:
+--   - Backend dùng SUPABASE_SERVICE_ROLE_KEY (service_role) để kiểm tra & trao huy hiệu.
+--   - Không có policy nào cho phép role anon đọc/ghi các bảng này.
+--
 -- Câu lệnh kiểm tra TRƯỚC khi chạy:
 --   SELECT to_regclass('public.achievements') AS achievements_table,
 --          to_regclass('public.user_achievements') AS user_achievements_table;
@@ -39,7 +43,7 @@ CREATE TABLE IF NOT EXISTS public.user_achievements (
 CREATE INDEX IF NOT EXISTS idx_user_achievements_user
   ON public.user_achievements (user_id, unlocked_at DESC);
 
--- 3. Bật RLS
+-- 3. Bật RLS (không cấp quyền cho anon; backend dùng service_role key để ghi)
 ALTER TABLE public.achievements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_achievements ENABLE ROW LEVEL SECURITY;
 
@@ -47,12 +51,14 @@ DROP POLICY IF EXISTS "Authenticated users can view achievements" ON public.achi
 CREATE POLICY "Authenticated users can view achievements"
   ON public.achievements
   FOR SELECT
-  USING (auth.role() = 'authenticated');
+  TO authenticated
+  USING (true);
 
 DROP POLICY IF EXISTS "Users can view own achievements" ON public.user_achievements;
 CREATE POLICY "Users can view own achievements"
   ON public.user_achievements
   FOR SELECT
+  TO authenticated
   USING (auth.uid() = user_id);
 
 -- 4. Seed 3 huy hiệu hành vi (chạy lại nhiều lần vẫn an toàn nhờ ON CONFLICT DO NOTHING)

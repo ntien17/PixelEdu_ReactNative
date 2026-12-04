@@ -1,7 +1,11 @@
 -- ============================================================================
 -- Rollback: 001_down.sql
 -- Hoàn tác toàn bộ thay đổi của 001_lesson_attempts.sql
--- CẢNH BÁO: Lệnh này sẽ xóa bảng public.lesson_attempts và cột stars trên user_progress.
+--
+-- CẢNH BÁO QUAN TRỌNG:
+--   Lệnh DROP TABLE public.lesson_attempts sẽ XÓA VĨNH VIỄN toàn bộ bảng
+--   lesson_attempts, bao gồm cả TẤT CẢ lịch sử làm bài phát sinh sau khi migrate
+--   (không chỉ riêng dữ liệu backfill ban đầu). Hãy backup trước nếu cần giữ!
 -- ============================================================================
 
 BEGIN;
