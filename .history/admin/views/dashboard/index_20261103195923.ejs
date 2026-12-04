@@ -1,0 +1,238 @@
+<%- include('../partials/head', { title }) %>
+
+<div class="admin-layout">
+
+  <%- include('../partials/sidebar', {
+    activePage: 'dashboard'
+  }) %>
+
+  <div class="admin-main">
+
+    <%- include('../partials/topbar', { title }) %>
+
+    <main class="admin-content">
+
+      <div class="px-card mb-4"
+           style="background:linear-gradient(110deg,#FFD9E6,#FFF9FB)">
+
+        <div class="row align-items-center">
+          <div class="col-md-9">
+            <span class="px-badge mb-3">
+              <i class="bi bi-stars me-1"></i>
+              PixelEdu Admin
+            </span>
+
+            <h2 class="fw-bold" style="color:var(--text)">
+              Chào mừng trở lại!
+            </h2>
+
+            <p style="color:var(--text-light)">
+              Quản lý nội dung học tập và phát triển
+              thế giới kiến thức đầy màu sắc cùng PixelEdu.
+            </p>
+
+            <a href="/lessons" class="btn-pixel">
+              <i class="bi bi-journal-text"></i>
+              Quản lý bài học
+            </a>
+          </div>
+
+          <div class="col-md-3 text-center d-none d-md-block">
+            <i
+              class="bi bi-mortarboard-fill"
+              style="font-size:100px;color:var(--primary)"
+            ></i>
+          </div>
+        </div>
+      </div>
+
+      <% if (loadError) { %>
+        <div class="alert alert-warning">
+          <%= loadError %>
+        </div>
+      <% } %>
+
+      <div class="row g-4 mb-4">
+
+        <div class="col-sm-6 col-xl-3">
+          <div class="px-card stat-card">
+            <div>
+              <div class="stat-label">Tổng bài học</div>
+              <div class="stat-value">
+                <%= totalLessons ?? '—' %>
+              </div>
+              <div class="small" style="color:var(--text-light)">
+                Dữ liệu Supabase
+              </div>
+            </div>
+
+            <div class="stat-icon">
+              <i class="bi bi-book-fill"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+          <div class="px-card stat-card">
+            <div>
+              <div class="stat-label">Tổng câu hỏi</div>
+              <div class="stat-value">
+                <%= totalQuestions ?? '—' %>
+              </div>
+              <div class="small" style="color:var(--text-light)">
+                Trong các bài học
+              </div>
+            </div>
+
+            <div class="stat-icon yellow">
+              <i class="bi bi-ui-checks"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+          <div class="px-card stat-card">
+            <div>
+              <div class="stat-label">Người dùng</div>
+              <div class="stat-value">—</div>
+              <div class="small" style="color:var(--text-light)">
+                Chưa kết nối API
+              </div>
+            </div>
+
+            <div class="stat-icon">
+              <i class="bi bi-people-fill"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+          <div class="px-card stat-card">
+            <div>
+              <div class="stat-label">Tiến độ học tập</div>
+              <div class="stat-value">—</div>
+              <div class="small" style="color:var(--text-light)">
+                Chưa kết nối API
+              </div>
+            </div>
+
+            <div class="stat-icon yellow">
+              <i class="bi bi-graph-up-arrow"></i>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="row g-4">
+
+        <div class="col-lg-8">
+          <div class="px-card h-100">
+
+            <div class="d-flex justify-content-between
+                        align-items-center mb-3">
+              <h3 class="section-title mb-0">
+                Bài học mới được tạo
+              </h3>
+
+              <a href="/lessons" class="btn-pixel btn-pixel-outline">
+                Xem tất cả
+              </a>
+            </div>
+
+            <div class="table-responsive">
+              <table class="px-table">
+                <thead>
+                  <tr>
+                    <th>Bài học</th>
+                    <th>Khối lớp</th>
+                    <th>XP</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  <% recentLessons.forEach(lesson => { %>
+                    <tr>
+                      <td>
+                        <a
+                          href="/lessons/<%= encodeURIComponent(lesson.id) %>/edit"
+                          style="color:var(--primary-dark)"
+                          class="fw-semibold"
+                        >
+                          <%= lesson.title %>
+                        </a>
+                      </td>
+                      <td><%= lesson.grade %></td>
+                      <td>
+                        <span class="px-badge px-badge-yellow">
+                          <i class="bi bi-star-fill"></i>
+                          <%= lesson.rewardXP %> XP
+                        </span>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+
+              <% if (!recentLessons.length) { %>
+                <p class="text-center py-4"
+                   style="color:var(--text-light)">
+                  Chưa có dữ liệu bài học để hiển thị.
+                </p>
+              <% } %>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="px-card h-100">
+            <h3 class="section-title mb-3">
+              Thao tác nhanh
+            </h3>
+
+            <div class="d-grid gap-3">
+              <a href="/lessons/create" class="btn-pixel">
+                <i class="bi bi-plus-circle"></i>
+                Thêm bài học mới
+              </a>
+
+              <a href="/lessons" class="btn-pixel btn-pixel-outline">
+                <i class="bi bi-pencil-square"></i>
+                Chỉnh sửa bài học
+              </a>
+
+              <a href="/lessons" class="btn-pixel btn-pixel-outline">
+                <i class="bi bi-ui-checks"></i>
+                Biên soạn câu hỏi
+              </a>
+            </div>
+
+            <div class="mt-4 p-3"
+                 style="background:var(--background);
+                        border-radius:16px">
+              <div class="fw-bold mb-2">
+                <i class="bi bi-lightbulb-fill me-2"
+                   style="color:var(--primary)"></i>
+                Gợi ý
+              </div>
+
+              <p class="small mb-0"
+                 style="color:var(--text-light)">
+                Hãy kiểm tra nội dung và đáp án đúng
+                trước khi mở bài học cho học sinh.
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+
+    <%- include('../partials/footer') %>
+
+  </div>
+</div>
+
+<%- include('../partials/scripts') %>

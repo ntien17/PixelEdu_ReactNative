@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý bài học - PixelEdu</title>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  >
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-light">
+  <nav class="navbar navbar-dark bg-primary">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="/dashboard">
+        PixelEdu Admin
+      </a>
+      <span class="navbar-text text-white">
+        Quản lý bài học
+      </span>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h2 class="fw-bold mb-1">Danh sách bài học</h2>
+        <p class="text-muted mb-0">
+          Quản lý nội dung học tập của PixelEdu
+        </p>
+      </div>
+
+      <a href="/lessons/create" class="btn btn-primary">
+        + Thêm bài học
+      </a>
+    </div>
+
+    <% if (success === 'created') { %>
+      <div class="alert alert-success">
+        Đã thêm bài học thành công.
+      </div>
+    <% } else if (success === 'updated') { %>
+      <div class="alert alert-success">
+        Đã cập nhật bài học thành công.
+      </div>
+    <% } else if (success === 'deleted') { %>
+      <div class="alert alert-success">
+        Đã xóa bài học thành công.
+      </div>
+    <% } %>
+
+    <% if (error) { %>
+      <div class="alert alert-danger"><%= error %></div>
+    <% } %>
+
+    <div class="card shadow-sm border-0">
+      <div class="card-body">
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <input
+              id="searchLesson"
+              type="search"
+              class="form-control"
+              placeholder="Tìm kiếm bài học..."
+            >
+          </div>
+          <div class="col-md-6 text-md-end mt-2 mt-md-0">
+            <span class="badge bg-primary fs-6">
+              Tổng: <%= lessons.length %> bài học
+            </span>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle" id="lessonTable">
+            <thead class="table-light">
+              <tr>
+                <th>ID</th>
+                <th>Tên bài học</th>
+                <th>Môn học</th>
+                <th>Khối lớp</th>
+                <th>XP</th>
+                <th>Trạng thái</th>
+                <th class="text-end">Thao tác</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <% lessons.forEach((lesson) => { %>
+                <tr>
+                  <td><%= lesson.id %></td>
+
+                  <td>
+                    <strong><%= lesson.title %></strong>
+                    <% if (lesson.description) { %>
+                      <div class="text-muted small">
+                        <%= lesson.description %>
+                      </div>
+                    <% } %>
+                  </td>
+
+                  <td><%= lesson.subjectId %></td>
+                  <td><%= lesson.grade %></td>
+                  <td><%= lesson.rewardXP %></td>
+
+                  <td>
+                    <% if (lesson.unlocked) { %>
+                      <span class="badge bg-success">Đã mở</span>
+                    <% } else { %>
+                      <span class="badge bg-secondary">Đã khóa</span>
+                    <% } %>
+                  </td>
+
+                  <td class="text-end">
+                        <a
+                        href="/lessons/<%= encodeURIComponent(lesson.id) %>/questions"
+                        class="btn btn-sm btn-outline-success"
+                        >
+                        Câu hỏi
+                        </a>
+                    <div class="d-flex justify-content-end gap-2">
+                      <a
+                        href="/lessons/<%= encodeURIComponent(lesson.id) %>/edit"
+                        class="btn btn-sm btn-outline-primary"
+                      >
+                        Sửa
+                      </a>
+
+                      <form
+                        action="/lessons/<%= encodeURIComponent(lesson.id) %>/delete"
+                        method="POST"
+                        onsubmit="return confirm('Bạn có chắc muốn xóa bài học này?')"
+                      >
+                        <input
+                          type="hidden"
+                          name="_csrf"
+                          value="<%= csrfToken %>"
+                        >
+
+                        <button
+                          type="submit"
+                          class="btn btn-sm btn-outline-danger"
+                        >
+                          Xóa
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+
+        <% if (lessons.length === 0) { %>
+          <div class="text-center text-muted py-4">
+            Chưa có bài học nào.
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const searchInput = document.getElementById('searchLesson');
+
+    searchInput.addEventListener('input', function () {
+      const keyword = this.value.toLowerCase().trim();
+
+      document.querySelectorAll('#lessonTable tbody tr')
+        .forEach((row) => {
+          const text = row.innerText.toLowerCase();
+          row.style.display = text.includes(keyword) ? '' : 'none';
+        });
+    });
+  </script>
+</body>
+</html>

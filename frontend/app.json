@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "PixelEdu",
+    "slug": "pixeledu",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+
+    "icon": "./assets/images/logo.jpg",
+
+    "splash": {
+      "image": "./assets/images/logo.jpg",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFF4F8"
+    },
+
+    "ios": {
+      "supportsTablet": true
+    },
+
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/logo.jpg",
+        "backgroundColor": "#FFF4F8"
+      }
+    },
+
+    "web": {
+      "favicon": "./assets/images/logo.jpg"
+    }
+  }
+}

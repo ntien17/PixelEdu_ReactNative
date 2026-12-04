@@ -1,0 +1,258 @@
+<%- include('../partials/head', { title }) %>
+
+<div class="admin-layout">
+
+  <%- include('../partials/sidebar', { activePage: 'lessons' }) %>
+
+  <div class="admin-main">
+
+    <%- include('../partials/topbar', { title }) %>
+
+    <main class="admin-content">
+
+      <div class="mb-4">
+
+        <a href="/lessons" class="text-decoration-none">
+          ← Quay lại danh sách
+        </a>
+
+        <h2 class="fw-bold mt-3">
+          <%= isEdit ? 'Chỉnh sửa bài học' : 'Thêm bài học mới' %>
+        </h2>
+
+      </div>
+
+      <% if (error) { %>
+        <div class="alert alert-danger">
+          <%= error %>
+        </div>
+      <% } %>
+
+      <div class="px-card">
+        <div class="card-body p-4">
+
+          <form
+            method="POST"
+            action="<%= isEdit
+              ? '/lessons/' + encodeURIComponent(lesson.id) + '/edit'
+              : '/lessons/create' %>"
+          >
+
+            <input
+              type="hidden"
+              name="_csrf"
+              value="<%= csrfToken %>"
+            >
+
+            <div class="row g-3">
+
+              <div class="col-md-8">
+                <label class="form-label fw-semibold">
+                  Tên bài học *
+                </label>
+
+                <input
+                  type="text"
+                  name="title"
+                  class="form-control"
+                  value="<%= lesson.title || '' %>"
+                  required
+                  maxlength="200"
+                  placeholder="Ví dụ: Phép cộng trong phạm vi 10"
+                >
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">
+                  Mã môn học *
+                </label>
+
+                <input
+                  type="text"
+                  name="subjectId"
+                  class="form-control"
+                  value="<%= lesson.subjectId || '' %>"
+                  required
+                  placeholder="Ví dụ: math"
+                >
+
+                <div class="form-text">
+                  Nhập mã môn học đang sử dụng trong PixelEdu.
+                </div>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">
+                  Khối lớp
+                </label>
+
+                <select name="grade" class="form-select">
+                  <% grades.forEach((grade) => { %>
+
+                    <option
+                      value="<%= grade %>"
+                      <%= (lesson.grade || 'Lớp 1') === grade ? 'selected' : '' %>
+                    >
+                      <%= grade %>
+                    </option>
+
+                  <% }) %>
+                </select>
+
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">
+                  Điểm thưởng XP
+                </label>
+
+                <input
+                  type="number"
+                  name="rewardXP"
+                  class="form-control"
+                  min="0"
+                  step="1"
+                  value="<%= lesson.rewardXP ?? 100 %>"
+                  required
+                >
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">
+                  Số sao
+                </label>
+
+                <input
+                  type="number"
+                  name="stars"
+                  class="form-control"
+                  min="0"
+                  step="1"
+                  value="<%= lesson.stars ?? 0 %>"
+                  required
+                >
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">
+                  Huy hiệu
+                </label>
+
+                <input
+                  type="text"
+                  name="badge"
+                  class="form-control"
+                  value="<%= lesson.badge || '' %>"
+                  placeholder="Ví dụ: Người học chăm chỉ"
+                >
+              </div>
+
+              <div class="col-md-6">
+
+                <label class="form-label fw-semibold">
+                  Trạng thái
+                </label>
+
+                <div class="form-check form-switch mt-2">
+
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    role="switch"
+                    id="unlocked"
+                    name="unlocked"
+                    <%= lesson.unlocked === undefined ||
+                        lesson.unlocked === true ||
+                        lesson.unlocked === 'on'
+                        ? 'checked'
+                        : '' %>
+                  >
+
+                  <label
+                    class="form-check-label"
+                    for="unlocked"
+                  >
+                    Cho phép mở bài học
+                  </label>
+
+                </div>
+
+              </div>
+
+              <div class="col-12">
+
+                <label class="form-label fw-semibold">
+                  Mô tả bài học
+                </label>
+
+                <textarea
+                  name="description"
+                  rows="3"
+                  class="form-control"
+                  placeholder="Nhập mô tả nội dung bài học..."
+                ><%= lesson.description || '' %></textarea>
+
+              </div>
+
+              <div class="col-12">
+
+                <label class="form-label fw-semibold">
+                  Nội dung bài học (JSON)
+                  Không sửa nội dung dưới đây!
+                </label>
+
+                <textarea
+                  name="content"
+                  rows="12"
+                  class="form-control font-monospace"
+                  spellcheck="false"
+                  placeholder='{"intro":"...","questions":[]}'
+                ><%= typeof lesson.content === 'string'
+                  ? lesson.content
+                  : lesson.content
+                    ? JSON.stringify(lesson.content, null, 2)
+                    : '' %></textarea>
+
+                <div class="form-text">
+                  Nội dung gồm phần giới thiệu và danh sách câu hỏi.
+                  JSON phải đúng cấu trúc mà Mobile App đang sử dụng.
+                </div>
+
+              </div>
+
+            </div>
+
+            <hr class="my-4">
+
+            <div class="d-flex justify-content-end gap-2">
+
+              <a
+                href="/lessons"
+                class="btn btn-outline-secondary"
+              >
+                Hủy
+              </a>
+
+              <button
+                type="submit"
+                class="btn-pixel px-4"
+              >
+                <%= isEdit ? 'Lưu thay đổi' : 'Thêm bài học' %>
+              </button>
+
+            </div>
+
+          </form>
+
+        </div>
+      </div>
+
+    </main>
+
+    <%- include('../partials/footer') %>
+
+  </div>
+
+</div>
+
+<%- include('../partials/scripts') %>

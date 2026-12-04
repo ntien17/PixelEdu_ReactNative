@@ -1,0 +1,93 @@
+require('dotenv').config();
+
+const express = require('express');
+const cors = require('cors');
+
+const supabase = require('./config/supabase');
+
+const authRoutes = require('./routes/authRoutes');
+const lessonRoutes = require('./routes/lessonRoutes');
+
+const app = express();
+
+const progressRoutes =
+  require('./routes/progressRoutes');
+
+
+app.use(cors());
+app.use(express.json());
+
+
+// ==============================
+// ROOT
+// ==============================
+
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'PixelEdu Backend API is running'
+  });
+});
+
+
+// ==============================
+// TEST SUPABASE
+// ==============================
+
+app.get('/api/test-supabase', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('lessons')
+      .select('id')
+      .limit(1);
+
+    if (error) {
+      console.error('Supabase error:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Kết nối Supabase thất bại',
+        error: error.message
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: 'Kết nối Supabase thành công',
+      data
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error: error.message
+    });
+  }
+});
+
+
+// ==============================
+// ROUTES
+// ==============================
+
+app.use('/api/auth', authRoutes);
+
+app.use('/api/lessons', lessonRoutes);
+
+app.use('/api/progress', progressRoutes);
+
+
+// ==============================
+// Cổng kết nối SERVER 
+// ==============================
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(
+    `PixelEdu Backend running on port ${PORT}`
+  );
+});

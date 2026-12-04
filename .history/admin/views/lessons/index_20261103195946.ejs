@@ -1,0 +1,18 @@
+<%- include('../partials/head', { title }) %>
+
+<div class="admin-layout">
+  <%- include('../partials/sidebar', { activePage: 'lessons' }) %>
+
+  <div class="admin-main">
+    <%- include('../partials/topbar', { title }) %>
+
+    <main class="admin-content">
+      <!-- Giữ nguyên phần thông báo, tìm kiếm,
+           bảng bài học và các form xóa hiện tại -->
+    </main>
+
+    <%- include('../partials/footer') %>
+  </div>
+</div>
+
+<%- include('../partials/scripts') %>
