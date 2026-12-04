@@ -46,7 +46,7 @@
 
             <div class="row g-3">
 
-              <div class="col-md-8">
+              <div class="col-md-4">
                 <label class="form-label fw-semibold">
                   Tên bài học *
                 </label>
@@ -64,41 +64,60 @@
 
               <div class="col-md-4">
                 <label class="form-label fw-semibold">
-                  Mã môn học *
+                  Khối lớp *
                 </label>
 
-                <input
-                  type="text"
-                  name="subjectId"
-                  class="form-control"
-                  value="<%= lesson.subjectId || '' %>"
-                  required
-                  placeholder="Ví dụ: math, english, vietnamese"
-                >
+                <select name="grade" id="gradeSelect" class="form-select" required>
+                  <% const currentGrade = lesson.grade || 'Lớp 1'; %>
+                  <% grades.forEach((grade) => { %>
+                    <option
+                      value="<%= grade %>"
+                      <%= currentGrade === grade ? 'selected' : '' %>
+                    >
+                      <%= grade %>
+                    </option>
+                  <% }) %>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">
+                  Môn học *
+                </label>
+
+                <% const gradeSubjects = subjectsByGrade[currentGrade] || []; %>
+                <select name="subjectId" id="subjectSelect" class="form-select" required>
+                  <% gradeSubjects.forEach((subject) => { %>
+                    <option
+                      value="<%= subject.id %>"
+                      <%= (lesson.subjectId || '').toLowerCase() === subject.id ? 'selected' : '' %>
+                    >
+                      <%= subject.icon %> <%= subject.name %>
+                    </option>
+                  <% }) %>
+                </select>
 
                 <div class="form-text">
-                  Nhập mã môn học đang sử dụng trong PixelEdu.
+                  Danh sách môn học tự động thay đổi theo khối lớp đã chọn.
                 </div>
               </div>
 
               <div class="col-md-4">
                 <label class="form-label fw-semibold">
-                  Khối lớp
+                  Mục học tập *
                 </label>
 
-                <select name="grade" class="form-select">
-                  <% grades.forEach((grade) => { %>
-
+                <% const currentSection = lesson.section || (lesson.content && lesson.content.section) || 'new_lesson'; %>
+                <select name="section" class="form-select" required>
+                  <% learningSections.forEach((sec) => { %>
                     <option
-                      value="<%= grade %>"
-                      <%= (lesson.grade || 'Lớp 1') === grade ? 'selected' : '' %>
+                      value="<%= sec.id %>"
+                      <%= currentSection === sec.id ? 'selected' : '' %>
                     >
-                      <%= grade %>
+                      <%= sec.icon %> <%= sec.name %> (<%= sec.badge %>)
                     </option>
-
                   <% }) %>
                 </select>
-
               </div>
 
               <div class="col-md-4">
@@ -224,22 +243,33 @@
 
             <hr class="my-4">
 
-            <div class="d-flex justify-content-end gap-2">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <div>
+                <% if (isEdit && lesson.id) { %>
+                  <a
+                    href="/lessons/<%= encodeURIComponent(lesson.id) %>/questions"
+                    class="btn btn-outline-success"
+                  >
+                    📝 Quản lý câu hỏi / bài tập
+                  </a>
+                <% } %>
+              </div>
 
-              <a
-                href="/lessons"
-                class="btn btn-outline-secondary"
-              >
-                Hủy
-              </a>
+              <div class="d-flex gap-2">
+                <a
+                  href="/lessons"
+                  class="btn btn-outline-secondary"
+                >
+                  Hủy
+                </a>
 
-              <button
-                type="submit"
-                class="btn-pixel px-4"
-              >
-                <%= isEdit ? 'Lưu thay đổi' : 'Thêm bài học' %>
-              </button>
-
+                <button
+                  type="submit"
+                  class="btn-pixel px-4"
+                >
+                  <%= isEdit ? 'Lưu thay đổi' : 'Thêm bài học' %>
+                </button>
+              </div>
             </div>
 
           </form>
@@ -256,3 +286,31 @@
 </div>
 
 <%- include('../partials/scripts') %>
+<script>
+  (function () {
+    const subjectsByGrade = <%- JSON.stringify(subjectsByGrade) %>;
+    const gradeSelect = document.getElementById('gradeSelect');
+    const subjectSelect = document.getElementById('subjectSelect');
+
+    if (!gradeSelect || !subjectSelect) return;
+
+    function updateSubjects() {
+      const selectedGrade = gradeSelect.value;
+      const subjects = subjectsByGrade[selectedGrade] || [];
+      const currentVal = subjectSelect.value;
+
+      subjectSelect.innerHTML = '';
+      subjects.forEach((subject) => {
+        const opt = document.createElement('option');
+        opt.value = subject.id;
+        opt.textContent = subject.icon + ' ' + subject.name;
+        if (subject.id === currentVal) {
+          opt.selected = true;
+        }
+        subjectSelect.appendChild(opt);
+      });
+    }
+
+    gradeSelect.addEventListener('change', updateSubjects);
+  })();
+</script>

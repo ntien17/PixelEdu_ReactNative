@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { COLORS } from '../../constants/theme';
+import { getSubjectConfig } from '../../constants/curriculum';
 import { Lesson } from '../../services/lessonService';
 
 interface Props {
@@ -9,6 +10,9 @@ interface Props {
 }
 
 export default function LessonCard({ lesson, onPress }: Props) {
+  const subject = getSubjectConfig(lesson.subjectId);
+  const subjectLabel = subject ? `${subject.icon} ${subject.name}` : lesson.subjectId;
+
   return (
     <Pressable
       style={({ pressed }) => [
@@ -20,7 +24,7 @@ export default function LessonCard({ lesson, onPress }: Props) {
     >
       <View style={styles.topRow}>
         <View style={styles.badgeWrap}>
-          <Text style={styles.badgeText}>{lesson.grade}</Text>
+          <Text style={styles.badgeText}>{subjectLabel} • {lesson.grade}</Text>
         </View>
         <Text style={styles.xpText}>+{lesson.rewardXP} XP ⭐</Text>
       </View>

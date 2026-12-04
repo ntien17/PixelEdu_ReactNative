@@ -1,21 +1,37 @@
 const supabase = require("../config/supabase");
+const {
+  LEARNING_SECTIONS,
+  SUBJECTS,
+  normalizeSubjectId,
+  normalizeSectionId,
+  isValidSection,
+  isValidGrade,
+  isValidSubjectForGrade,
+  buildCurriculumTree,
+} = require("../constants/curriculum");
 
 // ==========================================
 // HÀM CHUYỂN DỮ LIỆU DB → API
 // ==========================================
 
 const formatLesson = (row) => {
+  const contentObj =
+    row.content && typeof row.content === "object" && !Array.isArray(row.content)
+      ? row.content
+      : null;
+
   return {
     id: row.id,
     title: row.title,
     subjectId: row.subject_id,
     grade: row.grade,
+    section: normalizeSectionId(contentObj?.section),
     rewardXP: row.reward_xp,
     stars: row.stars,
     unlocked: row.unlocked,
     badge: row.badge,
     description: row.description,
-    content: row.content || null,
+    content: contentObj,
     createdAt: row.created_at,
   };
 };
@@ -25,14 +41,59 @@ const formatLesson = (row) => {
 // Lấy tất cả bài học
 // ==========================================
 
-exports.getAllLessons = async (req, res) => {
+exports.getCurriculum = async (req, res) => {
   try {
     const { data, error } = await supabase
+      .from("lessons")
+      .select("id, grade, subject_id, unlocked");
+
+    if (error) {
+      console.error("Get curriculum error:", error);
+      return res.status(500).json({
+        success: false,
+        error: error.message,
+      });
+    }
+
+    const grades = buildCurriculumTree(data || []);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        grades,
+        subjects: Object.values(SUBJECTS),
+        sections: LEARNING_SECTIONS,
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      error: "Không thể lấy cấu trúc chương trình học",
+    });
+  }
+};
+
+exports.getAllLessons = async (req, res) => {
+  try {
+    const { grade, subjectId, section } = req.query;
+
+    let query = supabase
       .from("lessons")
       .select("*")
       .order("created_at", {
         ascending: true,
       });
+
+    if (grade) {
+      query = query.eq("grade", String(grade).trim());
+    }
+
+    if (subjectId) {
+      query = query.eq("subject_id", normalizeSubjectId(subjectId));
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       console.error("Get lessons error:", error);
@@ -43,7 +104,12 @@ exports.getAllLessons = async (req, res) => {
       });
     }
 
-    const lessons = (data || []).map(formatLesson);
+    let lessons = (data || []).map(formatLesson);
+
+    if (section) {
+      const targetSection = normalizeSectionId(section);
+      lessons = lessons.filter((item) => item.section === targetSection);
+    }
 
     return res.status(200).json({
       success: true,
@@ -106,6 +172,7 @@ exports.createLesson = async (req, res) => {
       title,
       subjectId,
       grade,
+      section,
       rewardXP,
       stars,
       unlocked,
@@ -114,24 +181,56 @@ exports.createLesson = async (req, res) => {
       content,
     } = req.body;
 
+    const normalizedGrade = (grade || "Lớp 1").trim();
+    const normalizedSubjectId = normalizeSubjectId(subjectId);
+
     // Validate
-    if (!title || !subjectId) {
+    if (!title || !normalizedSubjectId) {
       return res.status(400).json({
         success: false,
         error: "title và subjectId là bắt buộc",
       });
     }
 
+    if (!isValidGrade(normalizedGrade)) {
+      return res.status(400).json({
+        success: false,
+        error: "Khối lớp phải từ Lớp 1 đến Lớp 5",
+      });
+    }
+
+    if (!isValidSubjectForGrade(normalizedGrade, normalizedSubjectId)) {
+      return res.status(400).json({
+        success: false,
+        error: `Môn học '${normalizedSubjectId}' không thuộc ${normalizedGrade}`,
+      });
+    }
+
+    if (section !== undefined && !isValidSection(section)) {
+      return res.status(400).json({
+        success: false,
+        error: "Mục học tập không hợp lệ",
+      });
+    }
+
+    const resolvedSection = normalizeSectionId(
+      section || (content && typeof content === "object" ? content.section : null),
+    );
+    const mergedContent =
+      content && typeof content === "object" && !Array.isArray(content)
+        ? { ...content, section: resolvedSection }
+        : { intro: "", questions: [], section: resolvedSection };
+
     const lessonData = {
       title: title.trim(),
-      subject_id: subjectId,
-      grade: grade || "Lớp 1",
+      subject_id: normalizedSubjectId,
+      grade: normalizedGrade,
       reward_xp: rewardXP ?? 100,
       stars: stars ?? 0,
       unlocked: unlocked ?? true,
       badge: badge || null,
       description: description || null,
-      content: content || null,
+      content: mergedContent,
     };
 
     const { data, error } = await supabase
@@ -177,6 +276,7 @@ exports.updateLesson = async (req, res) => {
       title,
       subjectId,
       grade,
+      section,
       rewardXP,
       stars,
       unlocked,
@@ -192,12 +292,49 @@ exports.updateLesson = async (req, res) => {
       updateData.title = title.trim();
     }
 
-    if (subjectId !== undefined) {
-      updateData.subject_id = subjectId;
-    }
+    if (subjectId !== undefined || grade !== undefined) {
+      let targetGrade = grade !== undefined ? String(grade).trim() : null;
+      let targetSubjectId =
+        subjectId !== undefined ? normalizeSubjectId(subjectId) : null;
 
-    if (grade !== undefined) {
-      updateData.grade = grade;
+      if (!targetGrade || !targetSubjectId) {
+        const { data: existing, error: existingError } = await supabase
+          .from("lessons")
+          .select("grade, subject_id")
+          .eq("id", id)
+          .single();
+
+        if (existingError || !existing) {
+          return res.status(404).json({
+            success: false,
+            error: "Không tìm thấy bài học",
+          });
+        }
+
+        targetGrade = targetGrade || existing.grade;
+        targetSubjectId = targetSubjectId || existing.subject_id;
+      }
+
+      if (!isValidGrade(targetGrade)) {
+        return res.status(400).json({
+          success: false,
+          error: "Khối lớp phải từ Lớp 1 đến Lớp 5",
+        });
+      }
+
+      if (!isValidSubjectForGrade(targetGrade, targetSubjectId)) {
+        return res.status(400).json({
+          success: false,
+          error: `Môn học '${targetSubjectId}' không thuộc ${targetGrade}`,
+        });
+      }
+
+      if (subjectId !== undefined) {
+        updateData.subject_id = targetSubjectId;
+      }
+      if (grade !== undefined) {
+        updateData.grade = targetGrade;
+      }
     }
 
     if (rewardXP !== undefined) {
@@ -219,8 +356,44 @@ exports.updateLesson = async (req, res) => {
     if (description !== undefined) {
       updateData.description = description;
     }
-    if (content !== undefined) {
-      updateData.content = content;
+    if (content !== undefined || section !== undefined) {
+      if (section !== undefined && !isValidSection(section)) {
+        return res.status(400).json({
+          success: false,
+          error: "Mục học tập không hợp lệ",
+        });
+      }
+
+      let baseContent =
+        content !== undefined &&
+        content !== null &&
+        typeof content === "object" &&
+        !Array.isArray(content)
+          ? { ...content }
+          : null;
+
+      if (baseContent === null) {
+        const { data: existingRow } = await supabase
+          .from("lessons")
+          .select("content")
+          .eq("id", id)
+          .single();
+
+        baseContent =
+          existingRow?.content &&
+          typeof existingRow.content === "object" &&
+          !Array.isArray(existingRow.content)
+            ? { ...existingRow.content }
+            : { intro: "", questions: [] };
+      }
+
+      if (section !== undefined) {
+        baseContent.section = normalizeSectionId(section);
+      } else if (!baseContent.section) {
+        baseContent.section = "new_lesson";
+      }
+
+      updateData.content = baseContent;
     }
 
     // Không có dữ liệu để update

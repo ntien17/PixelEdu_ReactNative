@@ -7,6 +7,7 @@ const router = express.Router();
 router.use(authMiddleware);
 
 router.get('/', lessonController.getAllLessons);
+router.get('/curriculum', lessonController.getCurriculum);
 router.get('/:id', lessonController.getLessonById);
 router.post('/', lessonController.createLesson);
 router.patch('/:id', lessonController.updateLesson);

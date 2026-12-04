@@ -18,12 +18,15 @@
 
         <div>
           <h2 class="fw-bold mb-1">
-            Quản lý câu hỏi
+            Quản lý câu hỏi & bài tập
           </h2>
 
           <p class="text-muted mb-0">
             Bài học:
             <strong><%= lesson.title %></strong>
+            • <span class="badge bg-light text-dark border"><%= lesson.grade %></span>
+            • <span class="badge bg-light text-dark border"><%= subjectLabel %></span>
+            • <span class="badge bg-info-subtle text-dark border"><%= sectionLabel %></span>
           </p>
         </div>
 

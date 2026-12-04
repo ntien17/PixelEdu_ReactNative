@@ -153,8 +153,62 @@ export const SHADOWS = {
 export const SIZES = { small: SPACING.sm, medium: SPACING.lg, large: SPACING.xxl, xlarge: SPACING.xxxl } as const;
 export const FONTS = { regular: 'normal', bold: 'bold' } as const;
 
+export const ACCENT_THEMES = {
+  blue: {
+    solid: '#1D63EC',
+    onSolid: '#FFFFFF',
+    cardBg: '#F4F8FF',
+    border: '#C7DCFF',
+    badgeBg: '#E4EEFF',
+    text: '#164BB8',
+  },
+  green: {
+    solid: '#0E9F58',
+    onSolid: '#FFFFFF',
+    cardBg: '#F2FCF7',
+    border: '#B9F0D3',
+    badgeBg: '#DFF9EC',
+    text: '#0A7A43',
+  },
+  red: {
+    solid: '#E11D48',
+    onSolid: '#FFFFFF',
+    cardBg: '#FFF4F6',
+    border: '#FECDD6',
+    badgeBg: '#FFE4EA',
+    text: '#B81438',
+  },
+  purple: {
+    solid: '#6D28D9',
+    onSolid: '#FFFFFF',
+    cardBg: '#F7F4FF',
+    border: '#DDD1FE',
+    badgeBg: '#EDE5FF',
+    text: '#541DB0',
+  },
+  orange: {
+    solid: '#D95300',
+    onSolid: '#FFFFFF',
+    cardBg: '#FFF8F2',
+    border: '#FED7BA',
+    badgeBg: '#FFECD9',
+    text: '#A83F00',
+  },
+  pink: {
+    solid: '#DB2777',
+    onSolid: '#FFFFFF',
+    cardBg: '#FFF4FA',
+    border: '#FBCFE8',
+    badgeBg: '#FCE7F3',
+    text: '#B01D5E',
+  },
+} as const;
+
+export type AccentColorKey = keyof typeof ACCENT_THEMES;
+
 export const THEME = {
   colors: COLORS, typography: TYPOGRAPHY, spacing: SPACING,
   borderRadius: BORDER_RADIUS, shadows: SHADOWS, borders: BORDERS,
   touchTargets: TOUCH_TARGETS, controls: CONTROL_STYLES,
+  accents: ACCENT_THEMES,
 } as const;

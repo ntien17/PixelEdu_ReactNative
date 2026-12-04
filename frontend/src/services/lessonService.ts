@@ -11,6 +11,7 @@ export interface LessonQuestion {
 
 export interface LessonContent {
   intro: string;
+  section?: string;
   questions: LessonQuestion[];
 }
 
@@ -19,6 +20,7 @@ export interface Lesson {
   title: string;
   subjectId: string;
   grade: string;
+  section?: string;
   rewardXP: number;
   stars: number;
   unlocked: boolean;
@@ -44,14 +46,26 @@ const getAuthHeaders = async () => {
   };
 };
 
+export interface LessonFilters {
+  grade?: string;
+  subjectId?: string;
+  section?: string;
+}
+
 /**
- * GET tất cả bài học
+ * GET tất cả bài học (có thể lọc theo grade / subjectId / section)
  */
-export const getLessons = async (): Promise<Lesson[]> => {
+export const getLessons = async (filters?: LessonFilters): Promise<Lesson[]> => {
   try {
     const headers = await getAuthHeaders();
+    const params = new URLSearchParams();
+    if (filters?.grade) params.set("grade", filters.grade);
+    if (filters?.subjectId) params.set("subjectId", filters.subjectId);
+    if (filters?.section) params.set("section", filters.section);
+    const queryString = params.toString();
+    const url = queryString ? `${API_URL}/lessons?${queryString}` : `${API_URL}/lessons`;
 
-    const response = await fetch(`${API_URL}/lessons`, {
+    const response = await fetch(url, {
       method: "GET",
       headers,
     });

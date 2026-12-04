@@ -197,6 +197,95 @@ export const signInWithEmail = async (email: string, password: string) => {
   }
 };
 
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  nickname: string;
+  grade: string;
+  avatar: string;
+  createdAt: string | null;
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  nickname?: string;
+  grade?: string;
+  avatar?: string;
+}
+
+/**
+ * LẤY HỒ SƠ HỌC SINH
+ */
+export const getProfile = async (): Promise<UserProfile> => {
+  const accessToken = await getAccessToken();
+  if (!accessToken) {
+    throw new Error("Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.");
+  }
+
+  const response = await fetch(`${API_URL}/auth/profile`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  const result = await response.json();
+  if (!response.ok || !result.data) {
+    throw new Error(result.message || result.error || "Không thể tải hồ sơ");
+  }
+
+  return result.data;
+};
+
+/**
+ * CẬP NHẬT HỒ SƠ HỌC SINH
+ */
+export const updateProfile = async (
+  payload: UpdateProfilePayload,
+): Promise<UserProfile> => {
+  const accessToken = await getAccessToken();
+  if (!accessToken) {
+    throw new Error("Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.");
+  }
+
+  const response = await fetch(`${API_URL}/auth/profile`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const result = await response.json();
+  if (!response.ok || !result.data) {
+    throw new Error(result.message || result.error || "Không thể cập nhật hồ sơ");
+  }
+
+  // Đồng bộ user_metadata trong session đã lưu
+  const storedSession = await getStoredSession();
+  if (storedSession) {
+    const nextSession = {
+      ...storedSession,
+      user: {
+        ...(storedSession.user || {}),
+        user_metadata: {
+          ...(storedSession.user?.user_metadata || {}),
+          full_name: result.data.fullName,
+          nickname: result.data.nickname,
+          grade: result.data.grade,
+          avatar: result.data.avatar,
+        },
+      },
+    };
+    await saveSession(nextSession);
+  }
+
+  return result.data;
+};
+
 /**
  * ĐĂNG XUẤT
  */

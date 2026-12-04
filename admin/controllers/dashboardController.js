@@ -1,4 +1,5 @@
 const api = require("../services/apiService");
+const { getSubjectName } = require("../constants/curriculum");
 
 const MAX_USER_PAGES = 100;
 
@@ -114,13 +115,13 @@ exports.index = async (req, res) => {
 
       charts: {
         xpBySubject: subjects.map((s) => ({
-          subject: s.subjectId,
+          subject: getSubjectName(s.subjectId),
           value: s.totalXP,
         })),
 
         lessonsBySubject: Object.entries(lessonSubjects).map(
           ([subject, value]) => ({
-            subject,
+            subject: getSubjectName(subject),
             value,
           }),
         ),

@@ -1,7 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { getStoredSession, signOut } from '../services/authService';
 
-type Session = { access_token: string; user?: { email?: string; user_metadata?: { full_name?: string } } };
+type Session = {
+  access_token: string;
+  user?: {
+    id?: string;
+    email?: string;
+    created_at?: string;
+    user_metadata?: {
+      full_name?: string;
+      nickname?: string;
+      grade?: string;
+      avatar?: string;
+    };
+  };
+};
 type AuthState = {
   session: Session | null;
   loading: boolean;

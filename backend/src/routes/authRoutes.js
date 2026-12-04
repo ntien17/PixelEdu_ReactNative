@@ -1,6 +1,7 @@
 const express = require('express');
 
 const authController = require('../controllers/authController');
+const authMiddleware = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
@@ -16,6 +17,19 @@ router.post(
 router.post(
   '/login',
   authController.login
+);
+
+// Hồ sơ học sinh
+router.get(
+  '/profile',
+  authMiddleware,
+  authController.getProfile
+);
+
+router.patch(
+  '/profile',
+  authMiddleware,
+  authController.updateProfile
 );
 
 

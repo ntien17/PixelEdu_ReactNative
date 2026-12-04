@@ -1,4 +1,5 @@
 const api = require("../services/apiService");
+const { getSubjectLabel, getSectionLabel } = require("../constants/curriculum");
 
 const MAX_QUESTIONS = 100;
 const OPTIONS_PER_QUESTION = 4;
@@ -115,9 +116,11 @@ exports.index = async (req, res) => {
     const content = normalizeContent(lesson.content);
 
     return res.render("questions/index", {
-      title: "Quản lý câu hỏi",
+      title: "Quản lý câu hỏi & bài tập",
       lesson,
       content,
+      subjectLabel: getSubjectLabel(lesson.subjectId),
+      sectionLabel: getSectionLabel(lesson.section || content.section),
       error: null,
       success: req.query.success === "saved",
     });

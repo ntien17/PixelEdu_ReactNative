@@ -44,8 +44,8 @@
       <div class="px-card">
         <div class="card-body">
 
-          <div class="row mb-3">
-            <div class="col-md-6">
+          <form method="GET" action="/lessons" class="row g-2 align-items-center mb-3">
+            <div class="col-md-3">
               <input
                 id="searchLesson"
                 type="search"
@@ -54,12 +54,46 @@
               >
             </div>
 
-            <div class="col-md-6 text-md-end mt-2 mt-md-0">
+            <div class="col-md-2">
+              <select name="grade" class="form-select" onchange="this.form.submit()">
+                <option value="">Tất cả khối lớp</option>
+                <% gradeConfigs.forEach((cfg) => { %>
+                  <option value="<%= cfg.grade %>" <%= selectedGrade === cfg.grade ? 'selected' : '' %>>
+                    <%= cfg.icon %> <%= cfg.grade %>
+                  </option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div class="col-md-2">
+              <select name="subjectId" class="form-select" onchange="this.form.submit()">
+                <option value="">Tất cả môn học</option>
+                <% const filterSubjects = selectedGrade && subjectsByGrade[selectedGrade] ? subjectsByGrade[selectedGrade] : allSubjects; %>
+                <% filterSubjects.forEach((subject) => { %>
+                  <option value="<%= subject.id %>" <%= selectedSubject === subject.id ? 'selected' : '' %>>
+                    <%= subject.icon %> <%= subject.name %>
+                  </option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div class="col-md-3">
+              <select name="section" class="form-select" onchange="this.form.submit()">
+                <option value="">Tất cả mục học tập</option>
+                <% learningSections.forEach((sec) => { %>
+                  <option value="<%= sec.id %>" <%= selectedSection === sec.id ? 'selected' : '' %>>
+                    <%= sec.icon %> <%= sec.name %>
+                  </option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div class="col-md-2 text-md-end mt-2 mt-md-0">
               <span class="px-badge">
-                Tổng: <%= lessons.length %> bài học
+                Tổng: <%= lessons.length %> bài
               </span>
             </div>
-          </div>
+          </form>
 
           <div class="table-responsive">
             <table class=" px-table align-middle" id="lessonTable">
@@ -69,6 +103,7 @@
                   <th>Tên bài học</th>
                   <th>Môn học</th>
                   <th>Khối lớp</th>
+                  <th>Mục học tập</th>
                   <th>XP</th>
                   <th>Trạng thái</th>
                   <th class="text-end">Thao tác</th>
@@ -91,8 +126,9 @@
                       <% } %>
                     </td>
 
-                    <td><%= lesson.subjectId %></td>
-                    <td><%= lesson.grade %></td>
+                    <td><%= getSubjectLabel(lesson.subjectId) %></td>
+                    <td><span class="badge bg-light text-dark border"><%= lesson.grade %></span></td>
+                    <td><span class="badge bg-info-subtle text-dark border"><%= getSectionLabel(lesson.section || (lesson.content && lesson.content.section)) %></span></td>
                     <td><%= lesson.rewardXP %></td>
 
                     <td>
@@ -109,11 +145,12 @@
 
                     <td class="text-end">
 
+                      <% const qCount = Array.isArray(lesson.content?.questions) ? lesson.content.questions.length : 0; %>
                       <a
                         href="/lessons/<%= encodeURIComponent(lesson.id) %>/questions"
                         class="btn btn-sm btn-outline-success mb-2"
                       >
-                        Câu hỏi
+                        📝 Bài tập (<%= qCount %>)
                       </a>
 
                       <div class="d-flex justify-content-end gap-2">

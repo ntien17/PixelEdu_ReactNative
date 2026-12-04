@@ -1,4 +1,6 @@
+const supabase = require("../config/supabase");
 const supabaseAuth = require("../config/supabaseAuth");
+const { isValidGrade } = require("../constants/curriculum");
 
 /**
  * POST /api/auth/register
@@ -108,6 +110,115 @@ exports.login = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Lỗi máy chủ khi đăng nhập",
+    });
+  }
+};
+
+const formatUserProfile = (user) => {
+  const meta = user.user_metadata || {};
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: meta.full_name || "",
+    nickname: meta.nickname || meta.full_name || "",
+    grade: meta.grade || "Lớp 1",
+    avatar: meta.avatar || "🐷",
+    createdAt: user.created_at || null,
+  };
+};
+
+/**
+ * GET /api/auth/profile
+ * Lấy thông tin hồ sơ học sinh hiện tại.
+ */
+exports.getProfile = async (req, res) => {
+  try {
+    return res.status(200).json({
+      success: true,
+      data: formatUserProfile(req.user),
+    });
+  } catch (error) {
+    console.error("GET PROFILE ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Không thể lấy thông tin hồ sơ",
+    });
+  }
+};
+
+/**
+ * PATCH /api/auth/profile
+ * Cập nhật thông tin hồ sơ học sinh (fullName, nickname, grade, avatar).
+ */
+exports.updateProfile = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { fullName, nickname, grade, avatar } = req.body || {};
+    const currentMeta = req.user.user_metadata || {};
+    const nextMeta = { ...currentMeta };
+
+    if (fullName !== undefined) {
+      if (typeof fullName !== "string" || !fullName.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Tên hiển thị không được để trống",
+        });
+      }
+      nextMeta.full_name = fullName.trim();
+    }
+
+    if (nickname !== undefined) {
+      if (typeof nickname !== "string" || !nickname.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Biệt danh không được để trống",
+        });
+      }
+      nextMeta.nickname = nickname.trim();
+    }
+
+    if (grade !== undefined) {
+      const normalizedGrade = String(grade).trim();
+      if (!isValidGrade(normalizedGrade)) {
+        return res.status(400).json({
+          success: false,
+          message: "Khối lớp phải từ Lớp 1 đến Lớp 5",
+        });
+      }
+      nextMeta.grade = normalizedGrade;
+    }
+
+    if (avatar !== undefined) {
+      if (typeof avatar !== "string" || !avatar.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Avatar không hợp lệ",
+        });
+      }
+      nextMeta.avatar = avatar.trim();
+    }
+
+    const { data, error } = await supabase.auth.admin.updateUserById(userId, {
+      user_metadata: nextMeta,
+    });
+
+    if (error || !data?.user) {
+      return res.status(400).json({
+        success: false,
+        message: error?.message || "Không thể cập nhật hồ sơ",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Cập nhật hồ sơ thành công",
+      data: formatUserProfile(data.user),
+    });
+  } catch (error) {
+    console.error("UPDATE PROFILE ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi máy chủ khi cập nhật hồ sơ",
     });
   }
 };

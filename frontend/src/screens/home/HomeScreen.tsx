@@ -1,142 +1,114 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { COLORS, TOUCH_TARGETS } from '../../constants/theme';
+import GradeCard from '../../components/curriculum/GradeCard';
+import { GRADES, type GradeConfig, type GradeName } from '../../constants/curriculum';
 import {
-  getLessons,
-  Lesson,
-} from '../../services/lessonService';
+  BORDER_RADIUS,
+  BORDERS,
+  COLORS,
+  SHADOWS,
+  SPACING,
+  TOUCH_TARGETS,
+  TYPOGRAPHY,
+} from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
+import { getLessons, type Lesson } from '../../services/lessonService';
+import { getMyProgress, type UserProgress } from '../../services/progressService';
 
 export default function HomeScreen() {
-  const { logout } = useAuth();
+  const { session, logout } = useAuth();
+  const { width } = useWindowDimensions();
+
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [progress, setProgress] = useState<UserProgress[]>([]);
+  const [selectedGrade, setSelectedGrade] = useState<GradeName>(
+    (session?.user?.user_metadata?.grade as GradeName) || 'Lớp 1',
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const loadLessons = async () => {
+  const loadData = useCallback(async () => {
     try {
       setError('');
-
-      const data = await getLessons();
-
-      setLessons(data);
-    } catch (error: any) {
-      console.error(
-        'HomeScreen loadLessons error:',
-        error,
-      );
-
-      setError(
-        error?.message ||
-          'Không thể tải danh sách bài học.',
-      );
+      const [lessonsData, progressData] = await Promise.all([
+        getLessons(),
+        getMyProgress().catch(() => [] as UserProgress[]),
+      ]);
+      setLessons(lessonsData);
+      setProgress(progressData);
+    } catch (err: any) {
+      console.error('HomeScreen loadData error:', err);
+      setError(err?.message || 'Không thể tải dữ liệu học tập.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      loadLessons();
-    }, []),
+      void loadData();
+    }, [loadData]),
   );
 
   const handleRefresh = () => {
     setRefreshing(true);
-    loadLessons();
+    void loadData();
   };
 
   const handleLogout = async () => {
     try {
       await logout();
-    } catch (error) {
-      console.error(
-        'Logout error:',
-        error,
-      );
+    } catch (err) {
+      console.error('Logout error:', err);
     }
   };
 
-  const renderLesson = (lesson: Lesson) => {
-    return (
-      <Pressable
-        key={lesson.id}
-        style={({ pressed }) => [
-          styles.lessonCard,
-          pressed && styles.lessonPressed,
-        ]}
-        onPress={() => {
-          router.push({ pathname: '/lesson/[id]', params: { id: lesson.id } });
-        }}
-      >
-        <View style={styles.lessonIcon}>
-          <Text style={styles.lessonIconText}>
-            {lesson.badge || '📚'}
-          </Text>
-        </View>
-
-        <View style={styles.lessonContent}>
-          <Text
-            style={styles.lessonTitle}
-            numberOfLines={2}
-          >
-            {lesson.title}
-          </Text>
-
-          <Text style={styles.lessonInfo}>
-            {lesson.subjectId} • {lesson.grade}
-          </Text>
-
-          {lesson.description ? (
-            <Text
-              style={styles.lessonDescription}
-              numberOfLines={2}
-            >
-              {lesson.description}
-            </Text>
-          ) : null}
-
-          <View style={styles.lessonBottom}>
-            <Text style={styles.xp}>
-              ⭐ {lesson.rewardXP} XP
-            </Text>
-
-            <Text style={styles.stars}>
-              🌟 {lesson.stars}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.lessonStatus}>
-          <Text style={styles.statusText}>
-            {lesson.unlocked
-              ? '▶'
-              : '🔒'}
-          </Text>
-        </View>
-      </Pressable>
-    );
+  const handleSelectGrade = (grade: GradeConfig) => {
+    setSelectedGrade(grade.grade);
+    router.push({
+      pathname: '/(tabs)/lessons',
+      params: { grade: grade.grade },
+    });
   };
 
+  const lessonCountByGrade = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const lesson of lessons) {
+      const g = lesson.grade || 'Lớp 1';
+      counts[g] = (counts[g] || 0) + 1;
+    }
+    return counts;
+  }, [lessons]);
+
+  const stats = useMemo(() => {
+    const completedLessons = progress.filter((item) => item.completed).length;
+    const totalCorrect = progress.reduce((sum, item) => sum + (item.correctAnswers || 0), 0);
+    const totalXP = progress.reduce((sum, item) => sum + (item.xpEarned || 0), 0);
+    return { completedLessons, totalCorrect, totalXP };
+  }, [progress]);
+
+  const cardWidth = width >= 960 ? '18.5%' : width >= 640 ? '31.5%' : '48%';
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.container}
+        contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -145,201 +117,118 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* HEADER */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Image
-              source={require('../../../assets/images/logo.jpg')}
-              style={styles.logo}
-            />
-
-            <View>
-              <Text style={styles.welcome}>
-                Xin chào bé! 👋
-              </Text>
-
-              <Text style={styles.appName}>
-                PixelEdu 🎮
-              </Text>
+        <View style={styles.innerContainer}>
+          {/* HEADER */}
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              <Image
+                source={require('../../../assets/images/logo.jpg')}
+                style={styles.logo}
+              />
+              <View>
+                <Text style={styles.welcome}>Xin chào bé! 👋</Text>
+                <Text style={styles.appName}>PixelEdu 🎮</Text>
+              </View>
             </View>
-          </View>
-
-          <Pressable
-            style={styles.logoutButton}
-            onPress={handleLogout}
-          >
-            <Text style={styles.logoutText}>
-              ↪
-            </Text>
-          </Pressable>
-        </View>
-
-        {/* WELCOME CARD */}
-        <View style={styles.welcomeCard}>
-          <View style={styles.welcomeText}>
-            <Text style={styles.welcomeTitle}>
-              Hôm nay bé học gì? 🌸
-            </Text>
-
-            <Text style={styles.welcomeDescription}>
-              Cùng học, chơi và tích lũy thật
-              nhiều XP nhé!
-            </Text>
-          </View>
-
-          <Text style={styles.mascot}>
-            🎮
-          </Text>
-        </View>
-
-        {/* STATS */}
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statIcon}>
-              ⭐
-            </Text>
-
-            <Text style={styles.statValue}>
-              0
-            </Text>
-
-            <Text style={styles.statLabel}>
-              XP hôm nay
-            </Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Text style={styles.statIcon}>
-              📚
-            </Text>
-
-            <Text style={styles.statValue}>
-              {lessons.length}
-            </Text>
-
-            <Text style={styles.statLabel}>
-              Bài học
-            </Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Text style={styles.statIcon}>
-              🏆
-            </Text>
-
-            <Text style={styles.statValue}>
-              0
-            </Text>
-
-            <Text style={styles.statLabel}>
-              Thành tích
-            </Text>
-          </View>
-        </View>
-
-        {/* PROGRESS BUTTON */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.progressButton,
-            pressed && styles.progressButtonPressed,
-          ]}
-          onPress={() => router.push('/(tabs)/progress')}
-        >
-          <Text style={styles.progressButtonIcon}>
-            📊
-          </Text>
-
-          <View style={styles.progressButtonInfo}>
-            <Text style={styles.progressButtonTitle}>
-              Tiến độ học tập
-            </Text>
-
-            <Text style={styles.progressButtonSubtitle}>
-              Xem kết quả và XP của bạn
-            </Text>
-          </View>
-
-          <Text style={styles.progressButtonArrow}>
-            ›
-          </Text>
-        </Pressable>
-
-        {/* LESSON SECTION */}
-        <View style={styles.sectionHeader}>
-          <View>
-            <Text style={styles.sectionTitle}>
-              Bài học của bé 📚
-            </Text>
-
-            <Text style={styles.sectionSubtitle}>
-              Chọn một bài để bắt đầu!
-            </Text>
-          </View>
-        </View>
-
-        {/* LOADING */}
-        {loading ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator
-              size="large"
-              color={COLORS.primary}
-            />
-
-            <Text style={styles.loadingText}>
-              Đang tải bài học... ⏳
-            </Text>
-          </View>
-        ) : null}
-
-        {/* ERROR */}
-        {!loading && error ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorIcon}>
-              😿
-            </Text>
-
-            <Text style={styles.errorTitle}>
-              Không tải được bài học
-            </Text>
-
-            <Text style={styles.errorText}>
-              {error}
-            </Text>
 
             <Pressable
-              style={styles.retryButton}
-              onPress={loadLessons}
+              style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
+              onPress={() => void handleLogout()}
+              accessibilityRole="button"
+              accessibilityLabel="Đăng xuất"
             >
-              <Text style={styles.retryText}>
-                Thử lại
-              </Text>
+              <Text style={styles.logoutText}>↪</Text>
             </Pressable>
           </View>
-        ) : null}
 
-        {/* EMPTY */}
-        {!loading &&
-        !error &&
-        lessons.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>
-              📚
-            </Text>
+          {/* WELCOME CARD */}
+          <View style={styles.welcomeCard}>
+            <View style={styles.welcomeTextWrap}>
+              <Text style={styles.welcomeTitle}>Hôm nay bé học gì? 🌸</Text>
+              <Text style={styles.welcomeDescription}>
+                Chọn lớp học bên dưới để khám phá các môn học và tích lũy XP nhé!
+              </Text>
+            </View>
+            <Text style={styles.mascot}>🎓</Text>
+          </View>
 
-            <Text style={styles.emptyTitle}>
-              Chưa có bài học
-            </Text>
-
-            <Text style={styles.emptyText}>
-              Ba mẹ hãy thêm bài học cho bé nhé!
+          {/* GRADE SELECTION */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Chọn lớp để bắt đầu 📚</Text>
+            <Text style={styles.sectionSubtitle}>
+              Chương trình gồm 5 khối lớp từ Lớp 1 đến Lớp 5
             </Text>
           </View>
-        ) : null}
 
-        {/* LESSON LIST */}
-        {!loading && !error
-          ? lessons.map(renderLesson)
-          : null}
+          {loading ? (
+            <View style={styles.centerBox}>
+              <ActivityIndicator size="large" color={COLORS.primary} />
+              <Text style={styles.loadingText}>Đang tải chương trình học...</Text>
+            </View>
+          ) : error ? (
+            <View style={styles.errorCard}>
+              <Text style={styles.errorIcon}>😿</Text>
+              <Text style={styles.errorTitle}>Không tải được dữ liệu</Text>
+              <Text style={styles.errorText}>{error}</Text>
+              <Pressable style={styles.retryButton} onPress={() => void loadData()}>
+                <Text style={styles.retryText}>Thử lại</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.gradeGrid}>
+              {GRADES.map((grade) => (
+                <GradeCard
+                  key={grade.id}
+                  grade={grade}
+                  lessonCount={lessonCountByGrade[grade.grade] || 0}
+                  isCurrentGrade={selectedGrade === grade.grade}
+                  ctaLabel="Vào học →"
+                  onPress={handleSelectGrade}
+                  style={{ width: cardWidth }}
+                />
+              ))}
+            </View>
+          )}
+
+          {/* ACHIEVEMENTS / STATS */}
+          <View style={styles.achievementCard}>
+            <View style={styles.achievementHeader}>
+              <Text style={styles.achievementTitle}>🏆 Bảng thành tích của bạn</Text>
+              <Pressable
+                onPress={() => router.push('/(tabs)/progress')}
+                accessibilityRole="button"
+              >
+                <Text style={styles.achievementLink}>Chi tiết ›</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.statsRow}>
+              <View style={[styles.statCard, { backgroundColor: COLORS.secondaryLight }]}>
+                <Text style={styles.statIcon}>📚</Text>
+                <Text style={[styles.statValue, { color: COLORS.secondaryText }]}>
+                  {stats.completedLessons}
+                </Text>
+                <Text style={styles.statLabel}>Bài đã hoàn thành</Text>
+              </View>
+
+              <View style={[styles.statCard, { backgroundColor: COLORS.successLight }]}>
+                <Text style={styles.statIcon}>✅</Text>
+                <Text style={[styles.statValue, { color: COLORS.successText }]}>
+                  {stats.totalCorrect}
+                </Text>
+                <Text style={styles.statLabel}>Câu trả lời đúng</Text>
+              </View>
+
+              <View style={[styles.statCard, { backgroundColor: COLORS.warningLight }]}>
+                <Text style={styles.statIcon}>⭐</Text>
+                <Text style={[styles.statValue, { color: COLORS.warningText }]}>
+                  {stats.totalXP}
+                </Text>
+                <Text style={styles.statLabel}>Tổng điểm XP</Text>
+              </View>
+            </View>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -350,408 +239,189 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-
-  container: {
-    paddingHorizontal: 20,
-    paddingTop: 15,
-    paddingBottom: 35,
+  scrollContent: {
+    padding: SPACING.lg,
+    paddingBottom: SPACING.xxxl,
   },
-
-  /* =========================
-     HEADER
-  ========================= */
-
+  innerContainer: {
+    width: '100%',
+    maxWidth: 1080,
+    alignSelf: 'center',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: SPACING.lg,
   },
-
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: SPACING.md,
   },
-
   logo: {
-    width: 58,
-    height: 58,
-    borderRadius: 16,
-    resizeMode: 'cover',
-    marginRight: 12,
+    width: TOUCH_TARGETS.comfortable,
+    height: TOUCH_TARGETS.comfortable,
+    borderRadius: BORDER_RADIUS.md,
   },
-
   welcome: {
-    fontSize: 13,
-    color: COLORS.textLight,
-    marginBottom: 2,
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
   },
-
   appName: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    ...TYPOGRAPHY.title,
     color: COLORS.textHeading,
   },
-
   logoutButton: {
     width: TOUCH_TARGETS.comfortable,
     height: TOUCH_TARGETS.comfortable,
-    borderRadius: 21,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
+    borderRadius: BORDER_RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: BORDERS.thin,
     borderColor: COLORS.border,
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-
   logoutText: {
-    fontSize: 22,
-    color: COLORS.textBrand,
-    fontWeight: 'bold',
+    ...TYPOGRAPHY.title,
+    color: COLORS.textHeading,
   },
-
-  /* =========================
-     WELCOME CARD
-  ========================= */
-
+  pressed: {
+    opacity: 0.85,
+  },
   welcomeCard: {
-    minHeight: 125,
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 22,
-    padding: 20,
+    backgroundColor: COLORS.primary,
+    borderRadius: BORDER_RADIUS.xl,
+    padding: SPACING.xl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 16,
+    marginBottom: SPACING.xl,
+    ...SHADOWS.md,
   },
-
-  welcomeText: {
+  welcomeTextWrap: {
     flex: 1,
-    paddingRight: 10,
+    paddingRight: SPACING.md,
   },
-
   welcomeTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: COLORS.textHeading,
-    marginBottom: 7,
+    ...TYPOGRAPHY.title,
+    color: COLORS.onPrimary,
+    marginBottom: SPACING.xs,
   },
-
   welcomeDescription: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: COLORS.textLight,
+    ...TYPOGRAPHY.label,
+    color: COLORS.onPrimary,
   },
-
   mascot: {
-    fontSize: 55,
+    fontSize: 40,
   },
-
-  /* =========================
-     STATS
-  ========================= */
-
-  statsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 18,
-  },
-
-  statCard: {
-    flex: 1,
-    minHeight: 105,
-    backgroundColor: COLORS.white,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-  },
-
-  statIcon: {
-    fontSize: 21,
-    marginBottom: 3,
-  },
-
-  statValue: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: COLORS.textBrand,
-  },
-
-  statLabel: {
-    fontSize: 11,
-    color: COLORS.textLight,
-    marginTop: 2,
-    textAlign: 'center',
-  },
-
-  /* =========================
-     PROGRESS BUTTON
-  ========================= */
-
-  progressButton: {
-    minWidth: TOUCH_TARGETS.comfortable,
-    minHeight: TOUCH_TARGETS.comfortable,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    marginBottom: 18,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
-  progressButtonPressed: {
-    opacity: 0.85,
-    transform: [
-      {
-        scale: 0.985,
-      },
-    ],
-  },
-
-  progressButtonIcon: {
-    fontSize: 28,
-    marginRight: 12,
-  },
-
-  progressButtonInfo: {
-    flex: 1,
-  },
-
-  progressButtonTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
-
-  progressButtonSubtitle: {
-    marginTop: 3,
-    fontSize: 12,
-    color: COLORS.textMuted,
-  },
-
-  progressButtonArrow: {
-    fontSize: 30,
-    color: COLORS.textBrand,
-  },
-
-  /* =========================
-     SECTION
-  ========================= */
-
   sectionHeader: {
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
-
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: COLORS.text,
+    ...TYPOGRAPHY.heading,
+    color: COLORS.textHeading,
+    marginBottom: SPACING.xxs,
   },
-
   sectionSubtitle: {
-    fontSize: 12,
-    color: COLORS.textLight,
-    marginTop: 3,
+    ...TYPOGRAPHY.label,
+    color: COLORS.textSecondary,
   },
-
-  /* =========================
-     LESSON CARD
-  ========================= */
-
-  lessonCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    padding: 14,
-    marginBottom: 12,
+  gradeGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    elevation: 2,
-    shadowColor: COLORS.shadow,
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+    marginBottom: SPACING.xl,
   },
-
-  lessonPressed: {
-    opacity: 0.85,
-    transform: [
-      {
-        scale: 0.985,
-      },
-    ],
-  },
-
-  lessonIcon: {
-    width: 55,
-    height: 55,
-    borderRadius: 16,
-    backgroundColor: COLORS.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-
-  lessonIconText: {
-    fontSize: 27,
-  },
-
-  lessonContent: {
-    flex: 1,
-  },
-
-  lessonTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: COLORS.text,
-  },
-
-  lessonInfo: {
-    fontSize: 11,
-    color: COLORS.textBrand,
-    fontWeight: '600',
-    marginTop: 3,
-  },
-
-  lessonDescription: {
-    fontSize: 11,
-    color: COLORS.textLight,
-    marginTop: 4,
-    lineHeight: 16,
-  },
-
-  lessonBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 7,
-  },
-
-  xp: {
-    fontSize: 11,
-    color: COLORS.warningText,
-    fontWeight: 'bold',
-    marginRight: 12,
-  },
-
-  stars: {
-    fontSize: 11,
-    color: COLORS.textLight,
-  },
-
-  lessonStatus: {
-    width: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 6,
-  },
-
-  statusText: {
-    fontSize: 19,
-  },
-
-  /* =========================
-     LOADING
-  ========================= */
-
   centerBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 45,
+    paddingVertical: SPACING.xxxl,
+    gap: SPACING.md,
   },
-
   loadingText: {
-    color: COLORS.textLight,
-    fontSize: 13,
-    marginTop: 10,
+    ...TYPOGRAPHY.label,
+    color: COLORS.textSecondary,
   },
-
-  /* =========================
-     ERROR
-  ========================= */
-
   errorCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 22,
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.xl,
+    borderWidth: BORDERS.thin,
+    borderColor: COLORS.borderDanger,
+    padding: SPACING.xl,
     alignItems: 'center',
+    marginBottom: SPACING.xl,
   },
-
   errorIcon: {
-    fontSize: 38,
-    marginBottom: 8,
+    fontSize: 36,
+    marginBottom: SPACING.sm,
   },
-
   errorTitle: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    color: COLORS.text,
+    ...TYPOGRAPHY.title,
+    color: COLORS.dangerText,
+    marginBottom: SPACING.xs,
   },
-
   errorText: {
-    fontSize: 12,
-    color: COLORS.textLight,
+    ...TYPOGRAPHY.body,
+    color: COLORS.textSecondary,
     textAlign: 'center',
-    lineHeight: 18,
-    marginTop: 6,
+    marginBottom: SPACING.md,
   },
-
   retryButton: {
-    minWidth: TOUCH_TARGETS.comfortable,
     minHeight: TOUCH_TARGETS.comfortable,
+    paddingHorizontal: SPACING.xl,
+    borderRadius: BORDER_RADIUS.pill,
     backgroundColor: COLORS.primary,
-    borderRadius: 14,
-    paddingHorizontal: 25,
-    paddingVertical: 10,
-    marginTop: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
   retryText: {
+    ...TYPOGRAPHY.button,
     color: COLORS.onPrimary,
-    fontSize: 13,
-    fontWeight: 'bold',
   },
-
-  /* =========================
-     EMPTY
-  ========================= */
-
-  emptyCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 18,
-    borderWidth: 1,
+  achievementCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.xl,
+    borderWidth: BORDERS.thin,
     borderColor: COLORS.border,
-    padding: 28,
+    padding: SPACING.lg,
+    ...SHADOWS.sm,
+  },
+  achievementHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.md,
+  },
+  achievementTitle: {
+    ...TYPOGRAPHY.title,
+    color: COLORS.textHeading,
+  },
+  achievementLink: {
+    ...TYPOGRAPHY.label,
+    color: COLORS.textBrand,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  statCard: {
+    flex: 1,
+    borderRadius: BORDER_RADIUS.lg,
+    padding: SPACING.md,
     alignItems: 'center',
   },
-
-  emptyIcon: {
-    fontSize: 45,
-    marginBottom: 8,
+  statIcon: {
+    fontSize: 22,
+    marginBottom: SPACING.xs,
   },
-
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    color: COLORS.text,
+  statValue: {
+    ...TYPOGRAPHY.heading,
+    marginBottom: SPACING.xxs,
   },
-
-  emptyText: {
-    fontSize: 12,
-    color: COLORS.textLight,
+  statLabel: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
     textAlign: 'center',
-    marginTop: 5,
   },
 });

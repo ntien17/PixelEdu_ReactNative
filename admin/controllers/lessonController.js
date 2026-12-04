@@ -1,6 +1,15 @@
 const api = require("../services/apiService");
-
-const GRADES = ["Lớp 1", "Lớp 2", "Lớp 3", "Lớp 4", "Lớp 5"];
+const {
+  LEARNING_SECTIONS,
+  SUBJECTS,
+  GRADE_CONFIGS,
+  GRADES,
+  SUBJECTS_BY_GRADE,
+  getSubjectLabel,
+  getSectionLabel,
+  isValidSection,
+  isValidSubjectForGrade,
+} = require("../constants/curriculum");
 
 function getHeaders(req) {
   return {
@@ -34,17 +43,26 @@ function handleApiError(req, res, error, fallback) {
 
 function parseLessonForm(body) {
   const title = String(body.title || "").trim();
-  const subjectId = String(body.subjectId || "").trim();
+  const subjectId = String(body.subjectId || "").trim().toLowerCase();
   const grade = String(body.grade || "Lớp 1").trim();
+  const section = String(body.section || "new_lesson").trim().toLowerCase();
   const rewardXP = Number(body.rewardXP);
   const stars = Number(body.stars);
 
   if (!title || !subjectId) {
-    throw new Error("Tên bài học và mã môn học là bắt buộc.");
+    throw new Error("Tên bài học và môn học là bắt buộc.");
   }
 
   if (!GRADES.includes(grade)) {
     throw new Error("Khối lớp không hợp lệ.");
+  }
+
+  if (!isValidSubjectForGrade(grade, subjectId)) {
+    throw new Error(`Môn học '${subjectId}' không thuộc ${grade}.`);
+  }
+
+  if (!isValidSection(section)) {
+    throw new Error("Mục học tập không hợp lệ.");
   }
 
   if (
@@ -78,6 +96,7 @@ function parseLessonForm(body) {
     title,
     subjectId,
     grade,
+    section,
     rewardXP,
     stars,
     unlocked: body.unlocked === "on",
@@ -88,25 +107,54 @@ function parseLessonForm(body) {
 }
 
 function renderForm(res, options) {
-  return res.render("lessons/form", {
+  return res.status(options.status || 200).render("lessons/form", {
     title: options.isEdit ? "Sửa bài học" : "Thêm bài học",
     lesson: options.lesson,
     isEdit: options.isEdit,
     error: options.error || null,
     grades: GRADES,
+    learningSections: LEARNING_SECTIONS,
+    subjectsByGrade: SUBJECTS_BY_GRADE,
+    allSubjects: Object.values(SUBJECTS),
   });
 }
 
 // GET /lessons
 exports.index = async (req, res) => {
   try {
+    const selectedGrade = String(req.query.grade || "").trim();
+    const selectedSubject = String(req.query.subjectId || "").trim().toLowerCase();
+    const selectedSection = String(req.query.section || "").trim().toLowerCase();
+
+    const params = {};
+    if (selectedGrade && GRADES.includes(selectedGrade)) {
+      params.grade = selectedGrade;
+    }
+    if (selectedSubject) {
+      params.subjectId = selectedSubject;
+    }
+    if (selectedSection && isValidSection(selectedSection)) {
+      params.section = selectedSection;
+    }
+
     const response = await api.get("/admin/lessons", {
       headers: getHeaders(req),
+      params,
     });
 
     return res.render("lessons/index", {
       title: "Quản lý bài học",
       lessons: response.data.data || [],
+      grades: GRADES,
+      gradeConfigs: GRADE_CONFIGS,
+      learningSections: LEARNING_SECTIONS,
+      subjectsByGrade: SUBJECTS_BY_GRADE,
+      allSubjects: Object.values(SUBJECTS),
+      selectedGrade,
+      selectedSubject,
+      selectedSection,
+      getSubjectLabel,
+      getSectionLabel,
       success: req.query.success || null,
       error: null,
     });
@@ -131,12 +179,11 @@ exports.create = async (req, res) => {
   try {
     lessonData = parseLessonForm(req.body);
   } catch (error) {
-    return res.status(400).render("lessons/form", {
-      title: "Thêm bài học",
-      lesson: req.body,
+    return renderForm(res, {
+      status: 400,
       isEdit: false,
+      lesson: req.body,
       error: error.message,
-      grades: GRADES,
     });
   }
 
@@ -151,12 +198,11 @@ exports.create = async (req, res) => {
       return handleApiError(req, res, error, "Phiên hết hạn");
     }
 
-    return res.status(400).render("lessons/form", {
-      title: "Thêm bài học",
-      lesson: req.body,
+    return renderForm(res, {
+      status: 400,
       isEdit: false,
+      lesson: req.body,
       error: getErrorMessage(error),
-      grades: GRADES,
     });
   }
 };
@@ -186,12 +232,11 @@ exports.update = async (req, res) => {
   try {
     lessonData = parseLessonForm(req.body);
   } catch (error) {
-    return res.status(400).render("lessons/form", {
-      title: "Sửa bài học",
-      lesson: { ...req.body, id: req.params.id },
+    return renderForm(res, {
+      status: 400,
       isEdit: true,
+      lesson: { ...req.body, id: req.params.id },
       error: error.message,
-      grades: GRADES,
     });
   }
 
@@ -208,12 +253,11 @@ exports.update = async (req, res) => {
       return handleApiError(req, res, error, "Phiên hết hạn");
     }
 
-    return res.status(400).render("lessons/form", {
-      title: "Sửa bài học",
-      lesson: { ...req.body, id: req.params.id },
+    return renderForm(res, {
+      status: 400,
       isEdit: true,
+      lesson: { ...req.body, id: req.params.id },
       error: getErrorMessage(error),
-      grades: GRADES,
     });
   }
 };
