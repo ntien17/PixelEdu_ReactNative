@@ -106,13 +106,6 @@ app.use((req, res, next) => {
   res.locals.csrfToken = req.session.csrfToken;
   req.csrfToken = () => req.session.csrfToken;
 
-  if (req.method === "GET" && req.path === "/login") {
-    console.log("LOGIN PAGE SESSION:", {
-      sessionID: req.sessionID,
-      hasCsrfToken: !!req.session.csrfToken,
-    });
-  }
-
   next();
 });
 

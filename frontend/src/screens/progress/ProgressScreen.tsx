@@ -1,4 +1,4 @@
-import React, {
+﻿import React, {
   useCallback,
   useState,
 } from 'react';
@@ -6,7 +6,6 @@ import React, {
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   Pressable,
   ActivityIndicator,
@@ -24,7 +23,8 @@ import {
 } from '../../services/progressService';
 
 import PixelBadgeBoard from '../../components/badges/PixelBadgeBoard';
-import { COLORS, TOUCH_TARGETS } from '../../constants/theme';
+import { COLORS } from '../../constants/theme';
+import { styles } from './ProgressScreen.styles';
 
 export default function ProgressScreen() {
   const [progress, setProgress] =
@@ -55,7 +55,7 @@ export default function ProgressScreen() {
 
       setError(
         error?.message ||
-          'Không thể tải tiến độ học tập'
+          'KhÃ´ng thá»ƒ táº£i tiáº¿n Ä‘á»™ há»c táº­p'
       );
     } finally {
       setLoading(false);
@@ -136,7 +136,7 @@ export default function ProgressScreen() {
         />
 
         <Text style={styles.loadingText}>
-          Đang tải tiến độ...
+          Äang táº£i tiáº¿n Ä‘á»™...
         </Text>
       </View>
     );
@@ -158,12 +158,12 @@ export default function ProgressScreen() {
           style={styles.backButton}
         >
           <Text style={styles.backText}>
-            ‹
+            â€¹
           </Text>
         </Pressable>
 
         <Text style={styles.headerTitle}>
-          Tiến độ học tập
+          Tiáº¿n Ä‘á»™ há»c táº­p
         </Text>
 
         <View style={styles.headerSpace} />
@@ -188,11 +188,11 @@ export default function ProgressScreen() {
           <View style={styles.errorCard}>
 
             <Text style={styles.errorIcon}>
-              😿
+              ðŸ˜¿
             </Text>
 
             <Text style={styles.errorTitle}>
-              Không thể tải dữ liệu
+              KhÃ´ng thá»ƒ táº£i dá»¯ liá»‡u
             </Text>
 
             <Text style={styles.errorText}>
@@ -204,7 +204,7 @@ export default function ProgressScreen() {
               onPress={loadProgress}
             >
               <Text style={styles.retryText}>
-                Thử lại
+                Thá»­ láº¡i
               </Text>
             </Pressable>
 
@@ -216,17 +216,17 @@ export default function ProgressScreen() {
             <View style={styles.heroCard}>
 
               <Text style={styles.heroEmoji}>
-                📚
+                ðŸ“š
               </Text>
 
               <View style={styles.heroInfo}>
 
                 <Text style={styles.heroTitle}>
-                  Hành trình học tập
+                  HÃ nh trÃ¬nh há»c táº­p
                 </Text>
 
                 <Text style={styles.heroSubtitle}>
-                  Cố gắng thêm một chút mỗi ngày nhé!
+                  Cá»‘ gáº¯ng thÃªm má»™t chÃºt má»—i ngÃ y nhÃ©!
                 </Text>
 
               </View>
@@ -240,7 +240,7 @@ export default function ProgressScreen() {
               <View style={styles.statCard}>
 
                 <Text style={styles.statEmoji}>
-                  ⭐
+                  â­
                 </Text>
 
                 <Text style={styles.statValue}>
@@ -248,7 +248,7 @@ export default function ProgressScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  XP đạt được
+                  XP Ä‘áº¡t Ä‘Æ°á»£c
                 </Text>
 
               </View>
@@ -257,7 +257,7 @@ export default function ProgressScreen() {
               <View style={styles.statCard}>
 
                 <Text style={styles.statEmoji}>
-                  📖
+                  ðŸ“–
                 </Text>
 
                 <Text style={styles.statValue}>
@@ -265,7 +265,7 @@ export default function ProgressScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  Bài hoàn thành
+                  BÃ i hoÃ n thÃ nh
                 </Text>
 
               </View>
@@ -274,7 +274,7 @@ export default function ProgressScreen() {
               <View style={styles.statCard}>
 
                 <Text style={styles.statEmoji}>
-                  🎯
+                  ðŸŽ¯
                 </Text>
 
                 <Text style={styles.statValue}>
@@ -282,7 +282,7 @@ export default function ProgressScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  Độ chính xác
+                  Äá»™ chÃ­nh xÃ¡c
                 </Text>
 
               </View>
@@ -291,7 +291,7 @@ export default function ProgressScreen() {
               <View style={styles.statCard}>
 
                 <Text style={styles.statEmoji}>
-                  📝
+                  ðŸ“
                 </Text>
 
                 <Text style={styles.statValue}>
@@ -299,7 +299,7 @@ export default function ProgressScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  Câu đã làm
+                  CÃ¢u Ä‘Ã£ lÃ m
                 </Text>
 
               </View>
@@ -312,7 +312,7 @@ export default function ProgressScreen() {
               <View style={styles.sectionHeader}>
 
                 <Text style={styles.sectionTitle}>
-                  Tổng quan
+                  Tá»•ng quan
                 </Text>
 
                 <Text style={styles.percent}>
@@ -335,12 +335,12 @@ export default function ProgressScreen() {
               </View>
 
               <Text style={styles.progressDescription}>
-                {completedLessons} bài đã hoàn thành
+                {completedLessons} bÃ i Ä‘Ã£ hoÃ n thÃ nh
               </Text>
 
             </View>
 
-            {/* HUY HIỆU PIXEL VINH DANH */}
+            {/* HUY HIá»†U PIXEL VINH DANH */}
             <PixelBadgeBoard
               totalXP={totalXP}
               completedCount={completedLessons}
@@ -351,7 +351,7 @@ export default function ProgressScreen() {
             <View style={styles.lessonSection}>
 
               <Text style={styles.sectionTitle}>
-                Bài học đã thực hiện
+                BÃ i há»c Ä‘Ã£ thá»±c hiá»‡n
               </Text>
 
               {/* EMPTY */}
@@ -360,16 +360,16 @@ export default function ProgressScreen() {
                 <View style={styles.emptyCard}>
 
                   <Text style={styles.emptyEmoji}>
-                    🌱
+                    ðŸŒ±
                   </Text>
 
                   <Text style={styles.emptyTitle}>
-                    Chưa có tiến độ
+                    ChÆ°a cÃ³ tiáº¿n Ä‘á»™
                   </Text>
 
                   <Text style={styles.emptyText}>
-                    Hãy bắt đầu một bài học để
-                    theo dõi kết quả của bạn.
+                    HÃ£y báº¯t Ä‘áº§u má»™t bÃ i há»c Ä‘á»ƒ
+                    theo dÃµi káº¿t quáº£ cá»§a báº¡n.
                   </Text>
 
                   <Pressable
@@ -383,7 +383,7 @@ export default function ProgressScreen() {
                         styles.startButtonText
                       }
                     >
-                      Bắt đầu học
+                      Báº¯t Ä‘áº§u há»c
                     </Text>
                   </Pressable>
 
@@ -433,8 +433,8 @@ export default function ProgressScreen() {
                             }
                           >
                             {item.completed
-                              ? '✓'
-                              : '📘'}
+                              ? 'âœ“'
+                              : 'ðŸ“˜'}
                           </Text>
                         </View>
 
@@ -453,7 +453,7 @@ export default function ProgressScreen() {
                             numberOfLines={1}
                           >
                             {item.lesson?.title ||
-                              'Bài học không xác định'}
+                              'BÃ i há»c khÃ´ng xÃ¡c Ä‘á»‹nh'}
                           </Text>
 
                           {/* SUBJECT + GRADE */}
@@ -463,8 +463,8 @@ export default function ProgressScreen() {
                             }
                           >
                             {item.lesson?.subjectId ||
-                              'Môn học'}{' '}
-                            •{' '}
+                              'MÃ´n há»c'}{' '}
+                            â€¢{' '}
                             {item.lesson?.grade ||
                               ''}
                           </Text>
@@ -476,7 +476,7 @@ export default function ProgressScreen() {
                             }
                           >
                             {item.correctAnswers}/
-                            {item.totalQuestions} câu đúng
+                            {item.totalQuestions} cÃ¢u Ä‘Ãºng
                           </Text>
 
                         </View>
@@ -539,8 +539,8 @@ export default function ProgressScreen() {
                           }
                         >
                           {item.completed
-                            ? 'Đã hoàn thành'
-                            : 'Đang học'}
+                            ? 'ÄÃ£ hoÃ n thÃ nh'
+                            : 'Äang há»c'}
                         </Text>
 
                       </View>
@@ -552,7 +552,7 @@ export default function ProgressScreen() {
                             styles.completedAtText
                           }
                         >
-                          Hoàn thành:{' '}
+                          HoÃ n thÃ nh:{' '}
                           {new Date(
                             item.completedAt
                           ).toLocaleDateString(
@@ -576,412 +576,3 @@ export default function ProgressScreen() {
     </View>
   );
 }
-
-/*
- * =========================
- * STYLES
- * =========================
- */
-
-const styles = StyleSheet.create({
-
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.background,
-  },
-
-  loadingText: {
-    marginTop: 12,
-    fontSize: 15,
-    color: COLORS.textSecondary,
-  },
-
-  /* =========================
-     HEADER
-  ========================= */
-
-  header: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-
-  backButton: {
-    width: TOUCH_TARGETS.comfortable,
-    height: TOUCH_TARGETS.comfortable,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  backText: {
-    fontSize: 36,
-    color: COLORS.textBrand,
-    lineHeight: 40,
-  },
-
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
-
-  headerSpace: {
-    width: 40,
-  },
-
-  /* =========================
-     CONTENT
-  ========================= */
-
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-
-  /* =========================
-     HERO
-  ========================= */
-
-  heroCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 18,
-    borderRadius: 20,
-    backgroundColor: COLORS.primaryLight,
-    marginBottom: 16,
-  },
-
-  heroEmoji: {
-    fontSize: 42,
-    marginRight: 14,
-  },
-
-  heroInfo: {
-    flex: 1,
-  },
-
-  heroTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: COLORS.text,
-    marginBottom: 4,
-  },
-
-  heroSubtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-  },
-
-  /* =========================
-     STATS
-  ========================= */
-
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-
-  statCard: {
-    width: '48%',
-    padding: 16,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    marginBottom: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
-  statEmoji: {
-    fontSize: 25,
-    marginBottom: 5,
-  },
-
-  statValue: {
-    fontSize: 25,
-    fontWeight: '800',
-    color: COLORS.textBrand,
-  },
-
-  statLabel: {
-    marginTop: 3,
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
-
-  /* =========================
-     OVERVIEW
-  ========================= */
-
-  progressCard: {
-    padding: 18,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
-
-  percent: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.textBrand,
-  },
-
-  progressTrack: {
-    height: 12,
-    borderRadius: 10,
-    backgroundColor: COLORS.progressTrack,
-    overflow: 'hidden',
-  },
-
-  progressFill: {
-    height: '100%',
-    borderRadius: 10,
-    backgroundColor: COLORS.primary,
-  },
-
-  progressDescription: {
-    marginTop: 9,
-    fontSize: 13,
-    color: COLORS.textSecondary,
-  },
-
-  /* =========================
-     LESSON SECTION
-  ========================= */
-
-  lessonSection: {
-    marginBottom: 20,
-  },
-
-  lessonCard: {
-    marginTop: 12,
-    padding: 15,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
-  lessonTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  lessonIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  lessonIconText: {
-    fontSize: 18,
-  },
-
-  lessonInfo: {
-    flex: 1,
-  },
-
-  lessonTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-
-  lessonScore: {
-    marginTop: 3,
-    fontSize: 12,
-    color: COLORS.textMuted,
-  },
-
-  resultBadge: {
-    minWidth: 48,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-
-  resultText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: COLORS.textBrand,
-  },
-
-  /* =========================
-     LESSON PROGRESS
-  ========================= */
-
-  lessonProgressTrack: {
-    height: 7,
-    marginTop: 13,
-    borderRadius: 10,
-    backgroundColor: COLORS.progressTrack,
-    overflow: 'hidden',
-  },
-
-  lessonProgressFill: {
-    height: '100%',
-    borderRadius: 10,
-    backgroundColor: COLORS.primary,
-  },
-
-  /* =========================
-     LESSON BOTTOM
-  ========================= */
-
-  lessonBottom: {
-    marginTop: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  xpText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.warningText,
-  },
-
-  statusText: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
-
-  completedAtText: {
-    marginTop: 8,
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
-
-  /* =========================
-     EMPTY
-  ========================= */
-
-  emptyCard: {
-    marginTop: 12,
-    padding: 25,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
-  emptyEmoji: {
-    fontSize: 42,
-    marginBottom: 10,
-  },
-
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
-
-  emptyText: {
-    marginTop: 6,
-    textAlign: 'center',
-    fontSize: 13,
-    lineHeight: 20,
-    color: COLORS.textSecondary,
-  },
-
-  startButton: {
-    minWidth: TOUCH_TARGETS.comfortable,
-    minHeight: TOUCH_TARGETS.comfortable,
-    marginTop: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: COLORS.primary,
-  },
-
-  startButtonText: {
-    color: COLORS.onPrimary,
-    fontWeight: '800',
-  },
-
-  /* =========================
-     ERROR
-  ========================= */
-
-  errorCard: {
-    padding: 20,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-  },
-
-  errorIcon: {
-    fontSize: 38,
-    marginBottom: 8,
-  },
-
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.dangerText,
-  },
-
-  errorText: {
-    marginTop: 8,
-    textAlign: 'center',
-    color: COLORS.textSecondary,
-    lineHeight: 20,
-  },
-
-  retryButton: {
-    minWidth: TOUCH_TARGETS.comfortable,
-    minHeight: TOUCH_TARGETS.comfortable,
-    marginTop: 15,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: COLORS.primary,
-  },
-
-  retryText: {
-    color: COLORS.onPrimary,
-    fontWeight: '700',
-  },
-
-});
-
