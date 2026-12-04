@@ -44,3 +44,4 @@ export const modalStyles = StyleSheet.create({
     color: COLORS.text,
   },
 });
+
