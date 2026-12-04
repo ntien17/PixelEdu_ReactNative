@@ -23,6 +23,7 @@ import {
   UserProgress,
 } from '../../services/progressService';
 
+import PixelBadgeBoard from '../../components/badges/PixelBadgeBoard';
 import { COLORS, TOUCH_TARGETS } from '../../constants/theme';
 
 export default function ProgressScreen() {
@@ -338,6 +339,13 @@ export default function ProgressScreen() {
               </Text>
 
             </View>
+
+            {/* HUY HIỆU PIXEL VINH DANH */}
+            <PixelBadgeBoard
+              totalXP={totalXP}
+              completedCount={completedLessons}
+              accuracy={accuracy}
+            />
 
             {/* LESSON SECTION */}
             <View style={styles.lessonSection}>

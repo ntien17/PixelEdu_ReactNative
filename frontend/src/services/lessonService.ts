@@ -7,6 +7,7 @@ export interface LessonQuestion {
   question: string;
   options: string[];
   answer: string;
+  explanation?: string;
 }
 
 export interface LessonContent {

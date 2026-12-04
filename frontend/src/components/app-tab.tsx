@@ -7,6 +7,7 @@ import { BORDER_RADIUS, BORDERS, COLORS, SPACING, TOUCH_TARGETS, TYPOGRAPHY } fr
 const TAB_ITEMS = [
   { name: 'home', title: 'Trang chủ', icon: 'home' },
   { name: 'lessons', title: 'Bài học', icon: 'book-open' },
+  { name: 'games', title: 'Trò chơi', icon: 'play-circle' },
   { name: 'progress', title: 'Tiến độ', icon: 'bar-chart-2' },
   { name: 'profile', title: 'Cá nhân', icon: 'user' },
 ] as const;

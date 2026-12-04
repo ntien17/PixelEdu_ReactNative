@@ -13,6 +13,7 @@ import {
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { evaluatePixelBadges } from '../../constants/badges';
 import { GRADES, getGradeConfig, type GradeName } from '../../constants/curriculum';
 import {
   ACCENT_THEMES,
@@ -139,12 +140,19 @@ export default function ProfileScreen() {
       }))
       .filter((item) => Boolean(item.badge));
 
+    const pixelBadges = evaluatePixelBadges({
+      totalXP,
+      completedCount: completed.length,
+      accuracy,
+    });
+
     return {
       completedCount: completed.length,
       totalXP,
       totalCorrect,
       accuracy,
       badges,
+      pixelBadges,
     };
   }, [progress, currentGrade]);
 
@@ -238,7 +246,9 @@ export default function ProfileScreen() {
 
               <View style={styles.profileIdentity}>
                 <Text style={styles.studentName}>{nickname}</Text>
-                <Text style={styles.studentRole}>Thông tin học sinh</Text>
+                <Text style={styles.studentRole}>
+                  {stats.pixelBadges.currentRank.icon} {stats.pixelBadges.currentRank.title}
+                </Text>
               </View>
 
               <View
@@ -305,8 +315,8 @@ export default function ProfileScreen() {
             <MenuRow
               icon="🏅"
               iconBg={ACCENT_THEMES.purple.badgeBg}
-              title="Bộ sưu tập huy hiệu"
-              subtitle={`Đã đạt ${stats.badges.length} huy hiệu từ bài học`}
+              title="Huy hiệu Pixel & Bộ sưu tập"
+              subtitle={`${stats.pixelBadges.earnedBadges.length}/${stats.pixelBadges.allBadges.length} Huy hiệu Pixel • ${stats.badges.length} huy hiệu bài học`}
               onPress={() => setActiveModal('badges')}
             />
           </View>
@@ -523,24 +533,38 @@ export default function ProfileScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, SHADOWS.lg]}>
-            <Text style={styles.modalTitle}>🏅 Bộ sưu tập huy hiệu</Text>
-            {stats.badges.length === 0 ? (
-              <Text style={styles.emptyBadgeText}>
-                Bé chưa có huy hiệu nào. Hãy hoàn thành bài học để sưu tập nhé!
-              </Text>
-            ) : (
-              <ScrollView style={styles.badgesScroll}>
-                {stats.badges.map((item) => (
-                  <View key={item.id} style={styles.badgeItemRow}>
-                    <Text style={styles.badgeItemIcon}>{item.badge}</Text>
-                    <View style={styles.badgeItemInfo}>
-                      <Text style={styles.badgeItemTitle}>{item.title}</Text>
-                      <Text style={styles.badgeItemSub}>{item.grade}</Text>
-                    </View>
+            <Text style={styles.modalTitle}>🏅 Huy hiệu Pixel ({stats.pixelBadges.earnedBadges.length}/{stats.pixelBadges.allBadges.length})</Text>
+            <ScrollView style={styles.badgesScroll}>
+              {stats.pixelBadges.allBadges.map((item) => (
+                <View key={item.id} style={styles.badgeItemRow}>
+                  <Text style={styles.badgeItemIcon}>
+                    {item.unlocked ? item.icon : '🔒'}
+                  </Text>
+                  <View style={styles.badgeItemInfo}>
+                    <Text style={styles.badgeItemTitle}>{item.title}</Text>
+                    <Text style={styles.badgeItemSub}>
+                      {item.unlocked ? '✓ Đã vinh danh' : item.requirementLabel}
+                    </Text>
                   </View>
-                ))}
-              </ScrollView>
-            )}
+                </View>
+              ))}
+              {stats.badges.length > 0 ? (
+                <>
+                  <Text style={[styles.inputLabel, { marginTop: SPACING.md }]}>
+                    Huy hiệu bài học ({stats.badges.length})
+                  </Text>
+                  {stats.badges.map((item) => (
+                    <View key={item.id} style={styles.badgeItemRow}>
+                      <Text style={styles.badgeItemIcon}>{item.badge}</Text>
+                      <View style={styles.badgeItemInfo}>
+                        <Text style={styles.badgeItemTitle}>{item.title}</Text>
+                        <Text style={styles.badgeItemSub}>{item.grade}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </>
+              ) : null}
+            </ScrollView>
             <Pressable style={styles.modalCancelBtn} onPress={() => setActiveModal(null)}>
               <Text style={styles.modalCancelText}>Đóng</Text>
             </Pressable>

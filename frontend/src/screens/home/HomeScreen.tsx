@@ -14,8 +14,10 @@ import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GradeCard from '../../components/curriculum/GradeCard';
+import { evaluatePixelBadges } from '../../constants/badges';
 import { GRADES, type GradeConfig, type GradeName } from '../../constants/curriculum';
 import {
+  ACCENT_THEMES,
   BORDER_RADIUS,
   BORDERS,
   COLORS,
@@ -98,8 +100,16 @@ export default function HomeScreen() {
   const stats = useMemo(() => {
     const completedLessons = progress.filter((item) => item.completed).length;
     const totalCorrect = progress.reduce((sum, item) => sum + (item.correctAnswers || 0), 0);
+    const totalQuestions = progress.reduce((sum, item) => sum + (item.totalQuestions || 0), 0);
     const totalXP = progress.reduce((sum, item) => sum + (item.xpEarned || 0), 0);
-    return { completedLessons, totalCorrect, totalXP };
+    const accuracy =
+      totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+    const badges = evaluatePixelBadges({
+      totalXP,
+      completedCount: completedLessons,
+      accuracy,
+    });
+    return { completedLessons, totalCorrect, totalXP, accuracy, badges };
   }, [progress]);
 
   const cardWidth = width >= 960 ? '18.5%' : width >= 640 ? '31.5%' : '48%';
@@ -151,6 +161,31 @@ export default function HomeScreen() {
             </View>
             <Text style={styles.mascot}>🎓</Text>
           </View>
+
+          {/* PIXEL GAMES SHORTCUT */}
+          <Pressable
+            onPress={() => router.push('/(tabs)/games')}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.honorStrip,
+              {
+                backgroundColor: ACCENT_THEMES.purple.cardBg,
+                borderColor: ACCENT_THEMES.purple.border,
+                marginTop: 0,
+                marginBottom: SPACING.xl,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.honorIcon}>🎮</Text>
+            <View style={styles.honorInfo}>
+              <Text style={styles.honorTitle}>Pixel Trò Chơi (Lớp 1–5)</Text>
+              <Text style={styles.honorSub}>
+                Nối từ, điền từ, xếp thẻ, nhanh tay nhanh mắt, lật thẻ, đoán từ vựng & quiz
+              </Text>
+            </View>
+            <Text style={styles.achievementLink}>Chơi ngay ›</Text>
+          </Pressable>
 
           {/* GRADE SELECTION */}
           <View style={styles.sectionHeader}>
@@ -227,6 +262,34 @@ export default function HomeScreen() {
                 <Text style={styles.statLabel}>Tổng điểm XP</Text>
               </View>
             </View>
+
+            {/* PIXEL BADGE HONOR STRIP */}
+            <Pressable
+              onPress={() => router.push('/(tabs)/progress')}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.honorStrip,
+                {
+                  backgroundColor: ACCENT_THEMES[stats.badges.currentRank.colorKey].cardBg,
+                  borderColor: ACCENT_THEMES[stats.badges.currentRank.colorKey].border,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.honorIcon}>{stats.badges.currentRank.icon}</Text>
+              <View style={styles.honorInfo}>
+                <Text style={styles.honorTitle}>
+                  Danh hiệu: {stats.badges.currentRank.title}
+                </Text>
+                <Text style={styles.honorSub}>
+                  {stats.badges.earnedBadges.length}/{stats.badges.allBadges.length} Huy hiệu Pixel
+                  {stats.badges.xpToNext > 0
+                    ? ` • Còn ${stats.badges.xpToNext} XP lên cấp`
+                    : ''}
+                </Text>
+              </View>
+              <Text style={styles.achievementLink}>Xem ›</Text>
+            </Pressable>
           </View>
         </View>
       </ScrollView>
@@ -423,5 +486,29 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.caption,
     color: COLORS.textSecondary,
     textAlign: 'center',
+  },
+  honorStrip: {
+    marginTop: SPACING.md,
+    borderRadius: BORDER_RADIUS.lg,
+    borderWidth: BORDERS.thin,
+    padding: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  honorIcon: {
+    fontSize: 26,
+  },
+  honorInfo: {
+    flex: 1,
+  },
+  honorTitle: {
+    ...TYPOGRAPHY.label,
+    color: COLORS.textHeading,
+    fontWeight: '700',
+  },
+  honorSub: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
   },
 });
