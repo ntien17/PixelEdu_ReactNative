@@ -271,6 +271,13 @@ export default function GamesScreen() {
             })}
           </ScrollView>
 
+          {/* HINT BANNER */}
+          <View style={styles.hintBanner}>
+            <Text style={styles.hintBannerText}>
+              💡 Mẹo: Chơi nhiều môn để tăng tổng Điểm Trò chơi, bấm 🏆 BXH trên từng thẻ để xem xếp hạng riêng!
+            </Text>
+          </View>
+
           {/* GAMES GRID */}
           <View style={styles.gamesGrid}>
             {games.map((game) => {
@@ -409,6 +416,8 @@ const styles = StyleSheet.create({
   },
   pillsScroll: {
     flexGrow: 0,
+    flexShrink: 0,
+    minHeight: TOUCH_TARGETS.minimum + SPACING.xs,
     marginBottom: SPACING.sm,
   },
   pillsContainer: {
@@ -534,5 +543,19 @@ const styles = StyleSheet.create({
   playBtnText: {
     ...TYPOGRAPHY.label,
     fontWeight: '700',
+  },
+  hintBanner: {
+    backgroundColor: COLORS.infoLight,
+    borderWidth: BORDERS.thin,
+    borderColor: ACCENT_THEMES.blue.border,
+    borderRadius: BORDER_RADIUS.lg,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
+  hintBannerText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.infoText,
+    fontWeight: '600',
   },
 });

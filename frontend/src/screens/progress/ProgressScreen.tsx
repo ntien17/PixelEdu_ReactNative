@@ -354,7 +354,7 @@ export default function ProgressScreen() {
 
               <Text style={styles.progressDescription}>
                 {overviewDenominator > 0
-                  ? `${completedLessons}/${overviewDenominator} bài đã hoàn thành`
+                  ? `${completedLessons}/${overviewDenominator} bài đã hoàn thành • Đạt ≥ 85% để lấy 3 ⭐`
                   : `${completedLessons} bài đã hoàn thành`}
               </Text>
 

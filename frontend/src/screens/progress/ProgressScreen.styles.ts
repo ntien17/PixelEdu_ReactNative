@@ -58,6 +58,9 @@ export const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
+    width: '100%',
+    maxWidth: 1080,
+    alignSelf: 'center',
   },
 
   heroCard: {

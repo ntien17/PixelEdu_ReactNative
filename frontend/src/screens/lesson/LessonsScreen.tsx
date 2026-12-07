@@ -350,6 +350,7 @@ export default function LessonsScreen() {
         ) : (
           /* LEVEL 3: LESSONS LIST FOR SELECTED (GRADE, SUBJECT, SECTION) */
           <FlatList
+            style={{ flex: 1 }}
             data={filteredLessons}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.lessonListContent}
@@ -362,6 +363,12 @@ export default function LessonsScreen() {
                 <View style={styles.lockBanner}>
                   <Text style={styles.lockBannerText}>
                     🔒 {filteredLessons[0].lockReason || 'Hoàn thành mục cơ bản để mở khóa Ôn tập nâng cao.'}
+                  </Text>
+                </View>
+              ) : filteredLessons.some((l) => !(l.isUnlocked ?? l.unlocked)) ? (
+                <View style={styles.hintBanner}>
+                  <Text style={styles.hintBannerText}>
+                    💡 Mẹo: Đạt từ 60% điểm trở lên ở bài trước để tự động mở khóa bài tiếp theo!
                   </Text>
                 </View>
               ) : null
@@ -458,6 +465,8 @@ const styles = StyleSheet.create({
   },
   gradeTabsScroll: {
     flexGrow: 0,
+    flexShrink: 0,
+    minHeight: TOUCH_TARGETS.minimum + SPACING.xs * 2,
     marginBottom: SPACING.sm,
   },
   gradeTabsContainer: {
@@ -538,5 +547,18 @@ const styles = StyleSheet.create({
   lockBannerText: {
     ...TYPOGRAPHY.label,
     color: COLORS.warningText,
+  },
+  hintBanner: {
+    backgroundColor: COLORS.infoLight,
+    borderColor: ACCENT_THEMES.blue.border,
+    borderWidth: BORDERS.thin,
+    borderRadius: BORDER_RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  hintBannerText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.infoText,
+    fontWeight: '600',
   },
 });

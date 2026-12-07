@@ -542,6 +542,8 @@ const styles = StyleSheet.create({
   },
   gameFilterScroll: {
     flexGrow: 0,
+    flexShrink: 0,
+    minHeight: 40,
     marginBottom: SPACING.xs,
   },
   gameFilterContent: {
