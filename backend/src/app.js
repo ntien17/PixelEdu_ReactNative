@@ -13,12 +13,14 @@ const app = express();
 const progressRoutes = require("./routes/progressRoutes");
 const gameRoutes = require("./routes/gameRoutes");
 const leaderboardRoutes = require("./routes/leaderboardRoutes");
+const supportRoutes = require("./routes/supportRoutes");
 
 const adminAuthRoutes = require("./routes/adminAuthRoutes");
 const adminLessonRoutes = require("./routes/adminLessonRoutes");
 const adminUserRoutes = require("./routes/adminUserRoutes");
 const adminProgressRoutes = require("./routes/adminProgressRoutes");
 const adminSettingsRoutes = require("./routes/adminSettingsRoutes");
+const adminSupportRoutes = require("./routes/adminSupportRoutes");
 
 // ==============================
 // ROOT
@@ -93,8 +95,8 @@ app.use(
 // ==============================
 // ROUTES
 // ==============================
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "5mb" }));
+app.use(express.urlencoded({ extended: true, limit: "5mb" }));
 
 app.use("/api/auth", authRoutes);
 
@@ -106,6 +108,8 @@ app.use("/api/games", gameRoutes);
 
 app.use("/api/leaderboard", leaderboardRoutes);
 
+app.use("/api/support", supportRoutes);
+
 app.use("/api/admin/auth", adminAuthRoutes);
 
 app.use("/api/admin/lessons", adminLessonRoutes);
@@ -115,6 +119,8 @@ app.use("/api/admin/users", adminUserRoutes);
 app.use("/api/admin/progress", adminProgressRoutes);
 
 app.use("/api/admin/settings", adminSettingsRoutes);
+
+app.use("/api/admin/support", adminSupportRoutes);
 
 // Trang không tồn tại
 app.use((req, res) => {

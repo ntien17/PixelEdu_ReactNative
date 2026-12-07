@@ -44,8 +44,8 @@ app.use(
    PARSERS
 ===================================== */
 
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: "5mb" }));
+app.use(express.json({ limit: "5mb" }));
 
 /* =====================================
    STATIC FILES
@@ -131,6 +131,7 @@ const questionRoutes = require("./routes/questionRoutes");
 const userRoutes = require("./routes/userRoutes");
 const progressRoutes = require("./routes/progressRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
+const supportRoutes = require("./routes/supportRoutes");
 
 /*
   Middleware bảo vệ Admin.
@@ -156,6 +157,8 @@ app.use("/users", requireAdmin, userRoutes);
 app.use("/progress", requireAdmin, progressRoutes);
 
 app.use("/settings", requireAdmin, settingsRoutes);
+
+app.use("/support", requireAdmin, supportRoutes);
 
 /* =====================================
    404

@@ -1,0 +1,248 @@
+<%- include('../partials/head', { title }) %>
+
+<div class="admin-layout">
+  <%- include('../partials/sidebar', { activePage }) %>
+
+  <div class="admin-main">
+    <%- include('../partials/topbar', { title }) %>
+
+    <main class="admin-content">
+      <div class="px-card mb-4" style="background:linear-gradient(110deg,#E0F2FE,#FFF9FB)">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h2 class="section-title mb-1">
+              <i class="bi bi-chat-dots-fill me-2" style="color:var(--primary)"></i>
+              Hỗ trợ &amp; Chat trực tiếp với học sinh
+            </h2>
+            <p class="page-subtitle mb-0">
+              Tiếp nhận báo lỗi kèm ảnh chụp màn hình và giải đáp thắc mắc cho học sinh.
+            </p>
+          </div>
+          <a href="/support<%= selectedUserId ? '?userId=' + encodeURIComponent(selectedUserId) : '' %>" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-arrow-clockwise me-1"></i> Làm mới
+          </a>
+        </div>
+      </div>
+
+      <% if (errorMsg) { %>
+        <div class="alert alert-danger"><%= errorMsg %></div>
+      <% } %>
+
+      <div class="row g-4">
+        <!-- DANH SÁCH HỘI THOẠI -->
+        <div class="col-12 col-lg-4">
+          <div class="px-card h-100">
+            <h5 class="fw-bold mb-3">
+              Học sinh liên hệ (<%= conversations.length %>)
+            </h5>
+
+            <% if (conversations.length === 0) { %>
+              <div class="text-center text-muted py-5">
+                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                Chưa có tin nhắn hỗ trợ nào.
+              </div>
+            <% } else { %>
+              <div class="list-group list-group-flush">
+                <% conversations.forEach((conv) => {
+                  const isActive = conv.userId === selectedUserId;
+                %>
+                  <a
+                    href="/support?userId=<%= encodeURIComponent(conv.userId) %>"
+                    class="list-group-item list-group-item-action rounded mb-2 border <%= isActive ? 'active' : '' %>"
+                  >
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                      <div class="d-flex align-items-center gap-2" style="min-width:0">
+                        <span class="fs-4"><%= conv.student?.avatar || '🐷' %></span>
+                        <div style="min-width:0">
+                          <div class="fw-bold text-truncate">
+                            <%= conv.student?.displayName || 'Học sinh' %>
+                          </div>
+                          <div class="small <%= isActive ? 'text-white-50' : 'text-muted' %>">
+                            <%= conv.student?.grade || '' %>
+                            <% if (conv.student?.email) { %> • <%= conv.student.email %><% } %>
+                          </div>
+                        </div>
+                      </div>
+                      <% if (conv.unreadCount > 0) { %>
+                        <span class="badge bg-danger rounded-pill"><%= conv.unreadCount %></span>
+                      <% } %>
+                    </div>
+                    <div class="small mt-2 text-truncate <%= isActive ? 'text-white' : 'text-secondary' %>">
+                      <% if (conv.lastSenderRole === 'admin') { %><strong>Bạn:</strong> <% } %>
+                      <%= conv.lastMessage %>
+                    </div>
+                  </a>
+                <% }) %>
+              </div>
+            <% } %>
+          </div>
+        </div>
+
+        <!-- KHUNG CHAT CHI TIẾT -->
+        <div class="col-12 col-lg-8">
+          <div class="px-card d-flex flex-column" style="min-height:540px">
+            <% if (!selectedConversation) { %>
+              <div class="m-auto text-center text-muted py-5">
+                <i class="bi bi-chat-square-text fs-1 d-block mb-2"></i>
+                Chọn một cuộc hội thoại bên trái để xem chi tiết và trả lời.
+              </div>
+            <% } else { %>
+              <!-- HEADER HỌC SINH -->
+              <div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="fs-3"><%= selectedConversation.student?.avatar || '🐷' %></span>
+                  <div>
+                    <div class="fw-bold fs-5">
+                      <%= selectedConversation.student?.displayName || 'Học sinh' %>
+                    </div>
+                    <div class="small text-muted">
+                      <%= selectedConversation.student?.grade || '' %>
+                      <% if (selectedConversation.student?.email) { %> • <%= selectedConversation.student.email %><% } %>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TIN NHẮN -->
+              <div id="chatMessagesBox" class="flex-grow-1 overflow-auto mb-3 pe-1" style="max-height:400px">
+                <% if (selectedConversation.messages.length === 0) { %>
+                  <div class="text-center text-muted py-4">Chưa có tin nhắn nào.</div>
+                <% } else { %>
+                  <% selectedConversation.messages.forEach((msg) => {
+                    const isAdmin = msg.senderRole === 'admin';
+                  %>
+                    <div class="d-flex mb-3 <%= isAdmin ? 'justify-content-end' : 'justify-content-start' %>">
+                      <div
+                        class="p-3 rounded-3 shadow-sm"
+                        style="max-width:78%; <%= isAdmin ? 'background:#2563EB;color:#fff;' : 'background:#F3F4F6;color:#111827;' %>"
+                      >
+                        <div class="small fw-bold mb-1" style="opacity:0.85">
+                          <%= isAdmin ? '🛡️ Admin' : (selectedConversation.student?.displayName || 'Học sinh') %>
+                          • <%= new Date(msg.createdAt).toLocaleString('vi-VN') %>
+                        </div>
+                        <% if (msg.message) { %>
+                          <div style="white-space:pre-wrap;word-break:break-word;"><%= msg.message %></div>
+                        <% } %>
+                        <% if (msg.imageUrl) { %>
+                          <div class="mt-2">
+                            <img
+                              src="<%= msg.imageUrl %>"
+                              alt="Ảnh chụp màn hình"
+                              class="img-fluid rounded border support-screenshot-thumb"
+                              style="max-height:240px;cursor:pointer;background:#fff;"
+                              onclick="openScreenshotPreview(this.src)"
+                            />
+                          </div>
+                        <% } %>
+                      </div>
+                    </div>
+                  <% }) %>
+                <% } %>
+              </div>
+
+              <!-- FORM TRẢ LỜI -->
+              <form
+                action="/support/<%= encodeURIComponent(selectedUserId) %>/reply"
+                method="POST"
+                class="border-top pt-3"
+              >
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <input type="hidden" name="imageData" id="adminImageDataInput" value="" />
+
+                <div id="adminImagePreviewWrap" class="mb-2 d-none">
+                  <div class="d-inline-flex align-items-center gap-2 p-2 border rounded bg-light">
+                    <img id="adminImagePreview" src="" alt="Preview" style="height:56px;border-radius:6px;" />
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearAdminImage()">
+                      Xóa ảnh
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mb-2">
+                  <textarea
+                    name="message"
+                    rows="2"
+                    class="form-control"
+                    placeholder="Nhập câu trả lời hoặc hướng dẫn cho học sinh..."
+                  ></textarea>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                  <label class="btn btn-outline-secondary btn-sm mb-0" style="cursor:pointer;">
+                    <i class="bi bi-image me-1"></i> Đính kèm ảnh
+                    <input type="file" id="adminImageFile" accept="image/*" class="d-none" />
+                  </label>
+
+                  <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-send-fill me-1"></i> Gửi phản hồi
+                  </button>
+                </div>
+              </form>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- MODAL XEM ẢNH PHÓNG TO -->
+<div class="modal fade" id="screenshotModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Ảnh chụp màn hình</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body text-center bg-dark">
+        <img id="screenshotModalImg" src="" alt="Screenshot" class="img-fluid rounded" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const box = document.getElementById('chatMessagesBox');
+    if (box) box.scrollTop = box.scrollHeight;
+
+    const fileInput = document.getElementById('adminImageFile');
+    const hiddenInput = document.getElementById('adminImageDataInput');
+    const previewWrap = document.getElementById('adminImagePreviewWrap');
+    const previewImg = document.getElementById('adminImagePreview');
+
+    if (fileInput) {
+      fileInput.addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          if (typeof reader.result === 'string') {
+            hiddenInput.value = reader.result;
+            previewImg.src = reader.result;
+            previewWrap.classList.remove('d-none');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.clearAdminImage = function () {
+      if (hiddenInput) hiddenInput.value = '';
+      if (fileInput) fileInput.value = '';
+      if (previewWrap) previewWrap.classList.add('d-none');
+    };
+
+    window.openScreenshotPreview = function (src) {
+      const img = document.getElementById('screenshotModalImg');
+      if (img) img.src = src;
+      const modalEl = document.getElementById('screenshotModal');
+      if (modalEl && window.bootstrap) {
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    };
+  })();
+</script>
+
+<%- include('../partials/footer') %>
+<%- include('../partials/scripts') %>
