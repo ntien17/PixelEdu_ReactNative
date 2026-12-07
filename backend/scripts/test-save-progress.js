@@ -14,7 +14,11 @@ const supabase = require("../src/config/supabase");
 
 const API_URL = process.env.API_URL || `http://127.0.0.1:${process.env.PORT || 5000}/api`;
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "";
+const SUPABASE_ANON_KEY =
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.SUPABASE_PUBLISHABLE_KEY ||
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
+  "";
 
 async function requestJson(url, options = {}) {
   const res = await fetch(url, options);
