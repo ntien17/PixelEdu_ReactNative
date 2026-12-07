@@ -1,4 +1,5 @@
 import { getAccessToken } from './authService';
+import { throwIfApiError } from '../utils/sessionEvents';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -36,7 +37,7 @@ export const getMyGameScores = async (): Promise<MyGameScoresResponse> => {
   });
   const result = await response.json();
   if (!response.ok) {
-    throw new Error(result.error || result.message || 'Không thể tải điểm trò chơi');
+    throwIfApiError(response, result, 'Không thể tải điểm trò chơi');
   }
   return result.data || { scores: [], totalBestScore: 0 };
 };
@@ -55,7 +56,7 @@ export const saveGameScore = async (payload: {
   });
   const result = await response.json();
   if (!response.ok) {
-    throw new Error(result.error || result.message || 'Không thể lưu điểm trò chơi');
+    throwIfApiError(response, result, 'Không thể lưu điểm trò chơi');
   }
   return result.data;
 };

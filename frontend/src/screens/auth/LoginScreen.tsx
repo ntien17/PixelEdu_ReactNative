@@ -11,7 +11,7 @@ import { signInWithEmail } from '../../services/authService';
 import { normalizeAccount } from '../../utils/authForm';
 
 export default function LoginScreen() {
-  const { refreshSession } = useAuth();
+  const { refreshSession, sessionExpiredMessage, clearSessionExpiredMessage } = useAuth();
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [help, setHelp] = useState(false);
@@ -21,6 +21,7 @@ export default function LoginScreen() {
   const handleLogin = () => {
     if (loading) return;
     setHelp(false);
+    clearSessionExpiredMessage();
     if (!account.trim() || !password) {
       setError('Bé điền tên đăng nhập và mật khẩu trước nhé!');
       return;
@@ -38,6 +39,9 @@ export default function LoginScreen() {
   return (
     <AuthScaffold mode="login" title="Chào bé trở lại!" description="Đăng nhập để tiếp tục khám phá cùng PixelEdu." loading={loading}>
       <View style={styles.form}>
+        {!!sessionExpiredMessage && !error && (
+          <AuthNotice message={sessionExpiredMessage} />
+        )}
         <AuthInput label="Tên đăng nhập, email hoặc số điện thoại"
           placeholder="Ba mẹ giúp bé nhập tại đây"
           value={account} onChangeText={setAccount} editable={!loading}

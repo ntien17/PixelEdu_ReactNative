@@ -1,4 +1,5 @@
 import { getAccessToken } from './authService';
+import { throwIfApiError } from '../utils/sessionEvents';
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL ||
@@ -150,11 +151,7 @@ export const saveProgress = async (
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      result.error ||
-        result.message ||
-        'Không thể lưu tiến độ'
-    );
+    throwIfApiError(response, result, 'Không thể lưu tiến độ');
   }
 
   return result.data;
@@ -171,11 +168,7 @@ export const getMyProgress = async (): Promise<UserProgress[]> => {
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      result.error ||
-        result.message ||
-        'Không thể tải tiến độ'
-    );
+    throwIfApiError(response, result, 'Không thể tải tiến độ');
   }
 
   return result.data || [];
@@ -195,11 +188,7 @@ export const getMyAttempts = async (lessonId?: string): Promise<LessonAttempt[]>
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      result.error ||
-        result.message ||
-        'Không thể tải lịch sử làm bài'
-    );
+    throwIfApiError(response, result, 'Không thể tải lịch sử làm bài');
   }
 
   return result.data || [];
@@ -216,11 +205,7 @@ export const getProgressSummary = async (): Promise<ProgressSummary> => {
   const result = await response.json();
 
   if (!response.ok || !result.data) {
-    throw new Error(
-      result.error ||
-        result.message ||
-        'Không thể tải tóm tắt học tập'
-    );
+    throwIfApiError(response, result, 'Không thể tải tóm tắt học tập');
   }
 
   return result.data;
@@ -237,11 +222,7 @@ export const getMyAchievements = async (): Promise<Achievement[]> => {
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      result.error ||
-        result.message ||
-        'Không thể tải danh sách huy hiệu'
-    );
+    throwIfApiError(response, result, 'Không thể tải danh sách huy hiệu');
   }
 
   return result.data || [];

@@ -1,4 +1,5 @@
 import { getAccessToken } from "./authService";
+import { throwIfApiError } from "../utils/sessionEvents";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -86,9 +87,7 @@ export const getLessons = async (filters?: LessonFilters): Promise<Lesson[]> => 
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(
-        result.error || result.message || "Không thể tải bài học",
-      );
+      throwIfApiError(response, result, "Không thể tải bài học");
     }
 
     return result.data || [];
@@ -114,9 +113,7 @@ export const getLessonById = async (id: string): Promise<Lesson> => {
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(
-        result.error || result.message || "Không thể tải bài học",
-      );
+      throwIfApiError(response, result, "Không thể tải bài học");
     }
 
     return result.data;
@@ -145,9 +142,7 @@ export const createLesson = async (
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(
-        result.error || result.message || "Không thể tạo bài học",
-      );
+      throwIfApiError(response, result, "Không thể tạo bài học");
     }
 
     return result.data;

@@ -1,4 +1,5 @@
 import { getAccessToken } from './authService';
+import { throwIfApiError } from '../utils/sessionEvents';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -42,7 +43,7 @@ export const getSupportMessages = async (
   );
   const result = await response.json();
   if (!response.ok) {
-    throw new Error(result.error || result.message || 'Không thể tải tin nhắn hỗ trợ');
+    throwIfApiError(response, result, 'Không thể tải tin nhắn hỗ trợ');
   }
   return result.data || { messages: [], unreadCount: 0 };
 };
@@ -59,7 +60,7 @@ export const sendSupportMessage = async (payload: {
   });
   const result = await response.json();
   if (!response.ok) {
-    throw new Error(result.error || result.message || 'Không thể gửi tin nhắn');
+    throwIfApiError(response, result, 'Không thể gửi tin nhắn');
   }
   return result.data;
 };

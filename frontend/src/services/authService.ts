@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { throwIfApiError } from "../utils/sessionEvents";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -217,7 +218,7 @@ export const getProfile = async (): Promise<UserProfile> => {
 
   const result = await response.json();
   if (!response.ok || !result.data) {
-    throw new Error(result.message || result.error || "Không thể tải hồ sơ");
+    throwIfApiError(response, result, "Không thể tải hồ sơ");
   }
 
   return result.data;
@@ -245,7 +246,7 @@ export const updateProfile = async (
 
   const result = await response.json();
   if (!response.ok || !result.data) {
-    throw new Error(result.message || result.error || "Không thể cập nhật hồ sơ");
+    throwIfApiError(response, result, "Không thể cập nhật hồ sơ");
   }
 
   // Đồng bộ user_metadata trong session đã lưu

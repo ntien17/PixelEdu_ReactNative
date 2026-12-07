@@ -1,4 +1,5 @@
 import { getAccessToken } from './authService';
+import { throwIfApiError } from '../utils/sessionEvents';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -37,7 +38,7 @@ export const getLessonsLeaderboard = async (): Promise<LeaderboardData> => {
   });
   const result = await response.json();
   if (!response.ok) {
-    throw new Error(result.error || result.message || 'Không thể tải bảng xếp hạng bài học');
+    throwIfApiError(response, result, 'Không thể tải bảng xếp hạng bài học');
   }
   return result.data || { top: [], myRank: null, totalUsers: 0 };
 };
@@ -52,7 +53,7 @@ export const getGamesLeaderboard = async (gameId?: string): Promise<LeaderboardD
   });
   const result = await response.json();
   if (!response.ok) {
-    throw new Error(result.error || result.message || 'Không thể tải bảng xếp hạng trò chơi');
+    throwIfApiError(response, result, 'Không thể tải bảng xếp hạng trò chơi');
   }
   return result.data || { top: [], myRank: null, totalUsers: 0 };
 };

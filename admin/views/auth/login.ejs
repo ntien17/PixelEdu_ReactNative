@@ -40,6 +40,12 @@
                 Vui lòng đăng nhập bằng tài khoản Admin.
             </p>
 
+            <% if (typeof notice !== 'undefined' && notice) { %>
+                <div class="alert alert-warning">
+                    <strong>Thông báo:</strong> <%= notice %>
+                </div>
+            <% } %>
+
             <% if (error) { %>
                 <div class="alert alert-danger">
                     <%= error %>
