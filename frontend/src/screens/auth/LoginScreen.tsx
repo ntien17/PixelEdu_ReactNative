@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { TextInput, View, StyleSheet } from 'react-native';
 import AuthInput from '../../components/auth/AuthInput';
 import AuthNotice from '../../components/auth/AuthNotice';
