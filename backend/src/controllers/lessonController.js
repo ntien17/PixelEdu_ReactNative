@@ -68,7 +68,7 @@ const isLessonPassed = (progressRow) => {
   if (!progressRow || progressRow.completed !== true) return false;
   const total = Number(progressRow.total_questions) || 0;
   if (total <= 0) return true;
-  const scoreVal = Number(progressRow.score) || 0;
+  const scoreVal = Number(progressRow.score ?? progressRow.correct_answers) || 0;
   return (scoreVal / total) * 100 >= UNLOCK_PASS_PERCENT;
 };
 
@@ -81,10 +81,14 @@ const attachUserUnlockStatus = async (lessons, userId) => {
     }));
   }
 
-  const { data: progressRows } = await supabase
+  const { data: progressRows, error: progressError } = await supabase
     .from("user_progress")
-    .select("lesson_id, completed, correct_answers, total_questions")
+    .select("lesson_id, completed, score, correct_answers, total_questions")
     .eq("user_id", userId);
+
+  if (progressError) {
+    console.error("attachUserUnlockStatus progress query error:", progressError);
+  }
 
   const progressMap = new Map(
     (progressRows || []).map((row) => [row.lesson_id, row]),
