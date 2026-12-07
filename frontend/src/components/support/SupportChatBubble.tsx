@@ -283,6 +283,14 @@ export default function SupportChatBubble() {
 
   return (
     <>
+      {activePopup !== 'none' ? (
+        <Pressable
+          onPress={() => setActivePopup('none')}
+          accessibilityLabel="Thu nhỏ hộp thoại"
+          style={styles.outsideBackdrop}
+        />
+      ) : null}
+
       {/* POPUP THÔNG BÁO & NHẮC NHỞ HỌC TẬP (GÓC PHẢI) */}
       {notifOpen ? (
         <View
@@ -616,6 +624,15 @@ export default function SupportChatBubble() {
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
+  outsideBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'transparent',
+    zIndex: 998,
+  },
   floatingDock: {
     position: 'absolute',
     right: 16,
