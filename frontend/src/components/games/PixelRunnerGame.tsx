@@ -42,6 +42,7 @@ interface FallingObject {
 
 const PLAYER_WIDTH = 56;
 const TICK_MS = 32;
+const FULL_ENERGY_BONUS = 20;
 
 export default function PixelRunnerGame({
   grade,
@@ -198,6 +199,21 @@ export default function PixelRunnerGame({
         setItems((prev) => [...prev, newObj]);
       }
 
+      // Helper cộng năng lượng & điểm (thưởng +20 điểm mỗi khi đạt đủ 100% năng lượng)
+      const applyEnergyGain = (energyDelta: number, basePoints = 0) => {
+        const prevEnergy = energyRef.current;
+        const nextEnergy = Math.min(100, prevEnergy + energyDelta);
+        const fullBonus = prevEnergy < 100 && nextEnergy >= 100 ? FULL_ENERGY_BONUS : 0;
+        energyRef.current = nextEnergy;
+        setEnergy(Math.round(nextEnergy));
+        const totalPoints = basePoints + fullBonus;
+        if (totalPoints > 0) {
+          xpRef.current += totalPoints;
+          setXp(xpRef.current);
+        }
+        return { fullBonus, totalPoints };
+      };
+
       // 5. Move items & check collisions with player
       const playerCenterPx = (playerXRef.current / 100) * aWidth;
       const catchYTop = aHeight - 86;
@@ -217,19 +233,23 @@ export default function PixelRunnerGame({
             if (obj.kind === 'star') {
               xpRef.current += 10;
               setXp(xpRef.current);
-              setBannerMsg('⭐ +10 XP!');
+              setBannerMsg('⭐ +10 điểm!');
               setBannerTone('ok');
             } else if (obj.kind === 'energy') {
-              energyRef.current = Math.min(100, energyRef.current + 25);
-              setEnergy(Math.round(energyRef.current));
-              setBannerMsg('⚡ +25% Năng lượng!');
+              const { fullBonus } = applyEnergyGain(25, 0);
+              setBannerMsg(
+                fullBonus > 0
+                  ? `⚡ Đủ 100% Năng lượng! +${fullBonus} điểm thưởng!`
+                  : '⚡ +25% Năng lượng!',
+              );
               setBannerTone('ok');
             } else if (obj.kind === 'apple') {
-              energyRef.current = Math.min(100, energyRef.current + 15);
-              xpRef.current += 5;
-              setEnergy(Math.round(energyRef.current));
-              setXp(xpRef.current);
-              setBannerMsg('🍎 +15% Năng lượng & +5 XP!');
+              const { fullBonus, totalPoints } = applyEnergyGain(15, 5);
+              setBannerMsg(
+                fullBonus > 0
+                  ? `🍎 Đủ 100% Năng lượng! +${totalPoints} điểm (gồm +${fullBonus} thưởng)!`
+                  : '🍎 +15% Năng lượng & +5 điểm!',
+              );
               setBannerTone('ok');
             } else if (obj.kind === 'bomb') {
               energyRef.current = Math.max(0, energyRef.current - 20);
@@ -239,11 +259,12 @@ export default function PixelRunnerGame({
             } else if (obj.kind === 'answer' && activeQuizRef.current) {
               quizResolved = true;
               if (obj.isCorrectAnswer) {
-                xpRef.current += 30;
-                energyRef.current = Math.min(100, energyRef.current + 10);
-                setXp(xpRef.current);
-                setEnergy(Math.round(energyRef.current));
-                setBannerMsg('🎉 Chính xác! +30 XP & +10% Năng lượng!');
+                const { fullBonus, totalPoints } = applyEnergyGain(10, 30);
+                setBannerMsg(
+                  fullBonus > 0
+                    ? `🎉 Chính xác & đủ 100% NL! +${totalPoints} điểm!`
+                    : '🎉 Chính xác! +30 điểm & +10% Năng lượng!',
+                );
                 setBannerTone('ok');
               } else {
                 energyRef.current = Math.max(0, energyRef.current - 15);

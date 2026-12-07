@@ -17,6 +17,7 @@ import {
   useFocusEffect,
 } from 'expo-router';
 
+import { getLessons } from '../../services/lessonService';
 import {
   getMyAttempts,
   getMyProgress,
@@ -33,6 +34,8 @@ export default function ProgressScreen() {
     useState<UserProgress[]>([]);
   const [attempts, setAttempts] =
     useState<LessonAttempt[]>([]);
+  const [totalLessonsCount, setTotalLessonsCount] =
+    useState(0);
 
   const [loading, setLoading] =
     useState(true);
@@ -47,13 +50,15 @@ export default function ProgressScreen() {
     try {
       setError('');
 
-      const [data, attemptsData] = await Promise.all([
+      const [data, attemptsData, lessonsData] = await Promise.all([
         getMyProgress(),
         getMyAttempts().catch(() => [] as LessonAttempt[]),
+        getLessons().catch(() => []),
       ]);
 
       setProgress(data);
       setAttempts(attemptsData);
+      setTotalLessonsCount(lessonsData.length);
     } catch (error: any) {
       console.error(
         'Load progress error:',
@@ -98,15 +103,9 @@ export default function ProgressScreen() {
     0
   );
 
-  const totalCorrect = progress.reduce(
-    (total, item) =>
-      total + (item.correctAnswers || 0),
-    0
-  );
-
   const totalScore = progress.reduce(
     (total, item) =>
-      total + (item.score || 0),
+      total + (item.score ?? item.correctAnswers ?? 0),
     0
   );
 
@@ -125,12 +124,18 @@ export default function ProgressScreen() {
         )
       : 0;
 
+  const overviewDenominator =
+    totalLessonsCount > 0 ? totalLessonsCount : progress.length;
+
   const progressPercent =
-    progress.length > 0
-      ? Math.round(
-          (completedLessons /
-            progress.length) *
-            100
+    overviewDenominator > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (completedLessons /
+              overviewDenominator) *
+              100
+          )
         )
       : 0;
 
@@ -348,7 +353,9 @@ export default function ProgressScreen() {
               </View>
 
               <Text style={styles.progressDescription}>
-                {completedLessons} bài đã hoàn thành
+                {overviewDenominator > 0
+                  ? `${completedLessons}/${overviewDenominator} bài đã hoàn thành`
+                  : `${completedLessons} bài đã hoàn thành`}
               </Text>
 
             </View>
@@ -411,13 +418,18 @@ export default function ProgressScreen() {
                  */
 
                 progress.map(item => {
+                  const effectiveScore =
+                    item.score ?? item.correctAnswers ?? 0;
 
                   const percentage =
                     item.totalQuestions > 0
-                      ? Math.round(
-                          (item.correctAnswers /
-                            item.totalQuestions) *
-                            100
+                      ? Math.min(
+                          100,
+                          Math.round(
+                            (effectiveScore /
+                              item.totalQuestions) *
+                              100
+                          )
                         )
                       : 0;
 

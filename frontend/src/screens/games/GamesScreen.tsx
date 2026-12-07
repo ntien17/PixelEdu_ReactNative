@@ -55,30 +55,35 @@ export default function GamesScreen() {
   const [leaderboardVisible, setLeaderboardVisible] = useState(false);
   const [bestScores, setBestScores] = useState<Record<string, number>>({});
 
+  const userId = session?.user?.id || 'guest';
+  const userStorageKey = `${GAME_SCORES_KEY}_${userId}`;
+
   useFocusEffect(
     useCallback(() => {
-      AsyncStorage.getItem(GAME_SCORES_KEY)
+      let active = true;
+      AsyncStorage.getItem(userStorageKey)
         .then((raw) => {
-          if (raw) setBestScores(JSON.parse(raw));
+          if (active && raw) setBestScores(JSON.parse(raw));
         })
         .catch(() => {});
 
       getMyGameScores()
         .then((res) => {
-          if (res.scores.length > 0) {
-            setBestScores((prev) => {
-              const merged = { ...prev };
-              for (const item of res.scores) {
-                const k = `${item.grade}::${item.subjectId}::${item.gameId}`;
-                merged[k] = Math.max(merged[k] || 0, item.bestScore);
-              }
-              void AsyncStorage.setItem(GAME_SCORES_KEY, JSON.stringify(merged));
-              return merged;
-            });
+          if (!active) return;
+          const serverScores: Record<string, number> = {};
+          for (const item of res.scores || []) {
+            const k = `${item.grade}::${item.subjectId}::${item.gameId}`;
+            serverScores[k] = item.bestScore || 0;
           }
+          setBestScores(serverScores);
+          void AsyncStorage.setItem(userStorageKey, JSON.stringify(serverScores));
         })
         .catch(() => {});
-    }, []),
+
+      return () => {
+        active = false;
+      };
+    }, [userStorageKey]),
   );
 
   const subjectsForGrade = useMemo(
@@ -101,7 +106,7 @@ export default function GamesScreen() {
     setBestScores((prev) => {
       const nextBest = Math.max(prev[key] || 0, score);
       const updated = { ...prev, [key]: nextBest };
-      void AsyncStorage.setItem(GAME_SCORES_KEY, JSON.stringify(updated));
+      void AsyncStorage.setItem(userStorageKey, JSON.stringify(updated));
       return updated;
     });
     void saveGameScore({
@@ -109,7 +114,16 @@ export default function GamesScreen() {
       subjectId: selectedSubject,
       gameId,
       score,
-    }).catch(() => {});
+    })
+      .then((saved) => {
+        if (!saved) return;
+        setBestScores((prev) => {
+          const updated = { ...prev, [key]: saved.bestScore };
+          void AsyncStorage.setItem(userStorageKey, JSON.stringify(updated));
+          return updated;
+        });
+      })
+      .catch(() => {});
   };
 
   const handleSelectGrade = (grade: GradeName) => {
