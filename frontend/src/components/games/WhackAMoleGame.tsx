@@ -23,6 +23,7 @@ import {
 interface WhackAMoleGameProps {
   grade: GradeName;
   subject: SubjectId | 'all';
+  externalQuestions?: QuizArcadeItem[];
   onComplete: (score: number, maxScore: number) => void;
 }
 
@@ -52,10 +53,17 @@ function createEmptyHoles(): HoleState[] {
 export default function WhackAMoleGame({
   grade,
   subject,
+  externalQuestions,
   onComplete,
 }: WhackAMoleGameProps) {
   const { width: winWidth, height: winHeight } = useWindowDimensions();
-  const quizPool = useMemo(() => getQuizItems(grade, subject), [grade, subject]);
+  const quizPool = useMemo(
+    () =>
+      externalQuestions && externalQuestions.length > 0
+        ? externalQuestions
+        : getQuizItems(grade, subject),
+    [externalQuestions, grade, subject],
+  );
 
   const [allowPortrait, setAllowPortrait] = useState(false);
   const [holes, setHoles] = useState<HoleState[]>(createEmptyHoles);

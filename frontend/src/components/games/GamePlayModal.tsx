@@ -16,7 +16,9 @@ import {
   getQuizItems,
   getVocabGuessItems,
   type GameDefinition,
+  type QuizArcadeItem,
 } from '../../constants/games';
+import { getGameQuestions } from '../../services/gameService';
 import {
   ACCENT_THEMES,
   BORDER_RADIUS,
@@ -64,13 +66,29 @@ export default function GamePlayModal({
   const [finished, setFinished] = useState(false);
   const [finalScore, setFinalScore] = useState(0);
   const [finalMax, setFinalMax] = useState(100);
+  const [unlockedQuestions, setUnlockedQuestions] = useState<QuizArcadeItem[]>([]);
 
   useEffect(() => {
-    if (visible) {
-      setFinished(false);
-      setFinalScore(0);
-      setRunKey((k) => k + 1);
-    }
+    if (!visible || !game) return;
+    setFinished(false);
+    setFinalScore(0);
+    setRunKey((k) => k + 1);
+
+    let active = true;
+    const targetSubject = game.id === 'mixed_challenge' ? 'all' : subject;
+    getGameQuestions(grade, targetSubject, 50)
+      .then((res) => {
+        if (active && Array.isArray(res.questions) && res.questions.length > 0) {
+          setUnlockedQuestions(res.questions);
+        }
+      })
+      .catch(() => {
+        if (active) setUnlockedQuestions([]);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [visible, game?.id, grade, subject]);
 
   if (!visible || !game) return null;
@@ -167,6 +185,7 @@ export default function GamePlayModal({
               <PixelRunnerGame
                 grade={grade}
                 subject={subject}
+                externalQuestions={unlockedQuestions}
                 onComplete={handleComplete}
               />
             )}
@@ -174,6 +193,7 @@ export default function GamePlayModal({
               <WhackAMoleGame
                 grade={grade}
                 subject={subject}
+                externalQuestions={unlockedQuestions}
                 onComplete={handleComplete}
               />
             )}
@@ -202,6 +222,7 @@ export default function GamePlayModal({
               <QuickHandsGame
                 grade={grade}
                 subject={subject}
+                externalQuestions={unlockedQuestions}
                 onComplete={handleComplete}
               />
             )}
@@ -223,6 +244,7 @@ export default function GamePlayModal({
               <QuizBattleGame
                 grade={grade}
                 subject={game.id === 'mixed_challenge' ? 'all' : subject}
+                externalQuestions={unlockedQuestions}
                 onComplete={handleComplete}
               />
             )}
@@ -606,13 +628,21 @@ function DragDropCardsGame({
 function QuickHandsGame({
   grade,
   subject,
+  externalQuestions,
   onComplete,
 }: {
   grade: GradeName;
   subject: SubjectId | 'all';
+  externalQuestions?: QuizArcadeItem[];
   onComplete: (score: number, max: number) => void;
 }) {
-  const items = useMemo(() => getQuizItems(grade, subject), [grade, subject]);
+  const items = useMemo(
+    () =>
+      externalQuestions && externalQuestions.length > 0
+        ? externalQuestions.slice(0, 20)
+        : getQuizItems(grade, subject),
+    [externalQuestions, grade, subject],
+  );
   const [timeLeft, setTimeLeft] = useState(30);
   const [idx, setIdx] = useState(0);
   const [score, setScore] = useState(0);
@@ -954,13 +984,21 @@ function GuessVocabGame({
 function QuizBattleGame({
   grade,
   subject,
+  externalQuestions,
   onComplete,
 }: {
   grade: GradeName;
   subject: SubjectId | 'all';
+  externalQuestions?: QuizArcadeItem[];
   onComplete: (score: number, max: number) => void;
 }) {
-  const items = useMemo(() => getQuizItems(grade, subject), [grade, subject]);
+  const items = useMemo(
+    () =>
+      externalQuestions && externalQuestions.length > 0
+        ? externalQuestions.slice(0, 12)
+        : getQuizItems(grade, subject),
+    [externalQuestions, grade, subject],
+  );
   const [idx, setIdx] = useState(0);
   const [solved, setSolved] = useState(false);
   const [wrongOpts, setWrongOpts] = useState<string[]>([]);

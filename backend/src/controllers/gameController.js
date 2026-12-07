@@ -9,6 +9,81 @@ const GAME_SUBMIT_COOLDOWN_MS = 5000;
 const lastSubmitByUserGame = new Map();
 
 /**
+ * GET /api/games/questions?grade=Lớp 1&subjectId=math&limit=50
+ * Lấy ngân hàng câu hỏi mở khóa toàn bộ (không giới hạn bởi tiến độ bài học) cho phần Trò chơi.
+ */
+exports.getGameQuestions = async (req, res) => {
+  try {
+    const grade = String(req.query.grade || "Lớp 1").trim();
+    const subjectId = String(req.query.subjectId || "all").trim().toLowerCase();
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+
+    let query = supabase
+      .from("lessons")
+      .select("id, grade, subject_id, content")
+      .eq("grade", grade);
+
+    if (subjectId && subjectId !== "all") {
+      query = query.eq("subject_id", subjectId);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      return res.status(500).json({
+        success: false,
+        error: error.message,
+      });
+    }
+
+    const pool = [];
+    for (const row of data || []) {
+      const questions = row.content?.questions;
+      if (!Array.isArray(questions)) continue;
+      for (const q of questions) {
+        if (
+          q &&
+          typeof q.question === "string" &&
+          Array.isArray(q.options) &&
+          q.options.length >= 2 &&
+          typeof q.answer === "string"
+        ) {
+          pool.push({
+            id: `${row.id}-${q.id ?? pool.length + 1}`,
+            question: q.question,
+            options: q.options,
+            answer: q.answer,
+            explanation: q.explanation || `Đáp án đúng là "${q.answer}".`,
+            subjectId: row.subject_id,
+            grade: row.grade,
+          });
+        }
+      }
+    }
+
+    // Fisher-Yates shuffle
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        totalAvailable: pool.length,
+        questions: pool.slice(0, limit),
+      },
+    });
+  } catch (error) {
+    console.error("getGameQuestions error:", error);
+    return res.status(500).json({
+      success: false,
+      error: "Không thể tải ngân hàng câu hỏi trò chơi",
+    });
+  }
+};
+
+/**
  * GET /api/games/my-scores
  * Lấy điểm kỷ lục trò chơi của học sinh hiện tại (tách biệt hoàn toàn với XP bài học).
  */

@@ -6,6 +6,7 @@ const router = express.Router();
 
 router.use(authMiddleware);
 
+router.get("/questions", gameController.getGameQuestions);
 router.get("/my-scores", gameController.getMyScores);
 router.post("/scores", gameController.saveGameScore);
 

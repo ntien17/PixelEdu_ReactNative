@@ -42,6 +42,43 @@ export const getMyGameScores = async (): Promise<MyGameScoresResponse> => {
   return result.data || { scores: [], totalBestScore: 0 };
 };
 
+export interface GameQuestionItem {
+  id: string;
+  question: string;
+  options: string[];
+  answer: string;
+  explanation: string;
+  subjectId?: string;
+  grade?: string;
+}
+
+export interface GameQuestionsResponse {
+  totalAvailable: number;
+  questions: GameQuestionItem[];
+}
+
+export const getGameQuestions = async (
+  grade: string,
+  subjectId: string,
+  limit = 50,
+): Promise<GameQuestionsResponse> => {
+  const headers = await getAuthHeaders();
+  const params = new URLSearchParams({
+    grade,
+    subjectId,
+    limit: String(limit),
+  });
+  const response = await fetch(`${API_URL}/games/questions?${params.toString()}`, {
+    method: 'GET',
+    headers,
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throwIfApiError(response, result, 'Không thể tải ngân hàng câu hỏi trò chơi');
+  }
+  return result.data || { totalAvailable: 0, questions: [] };
+};
+
 export const saveGameScore = async (payload: {
   grade: string;
   subjectId: string;
