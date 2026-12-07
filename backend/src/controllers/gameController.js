@@ -4,6 +4,10 @@ const {
   VALID_GAME_IDS,
 } = require("../constants/gamification");
 
+// Tối thiểu 5 giây giữa 2 lần gửi điểm cho cùng (userId, gameId)
+const GAME_SUBMIT_COOLDOWN_MS = 5000;
+const lastSubmitByUserGame = new Map();
+
 /**
  * GET /api/games/my-scores
  * Lấy điểm kỷ lục trò chơi của học sinh hiện tại (tách biệt hoàn toàn với XP bài học).
@@ -84,6 +88,17 @@ exports.saveGameScore = async (req, res) => {
         error: `gameId '${cleanGame}' không hợp lệ`,
       });
     }
+
+    const rateKey = `${userId}::${cleanGame}`;
+    const nowMs = Date.now();
+    const lastMs = lastSubmitByUserGame.get(rateKey) || 0;
+    if (nowMs - lastMs < GAME_SUBMIT_COOLDOWN_MS) {
+      return res.status(429).json({
+        success: false,
+        error: "Bạn gửi điểm quá nhanh, vui lòng đợi vài giây rồi thử lại.",
+      });
+    }
+    lastSubmitByUserGame.set(rateKey, nowMs);
 
     const maxAllowedScore = GAME_SCORE_CAPS[cleanGame];
     let cleanScore = Math.round(score);

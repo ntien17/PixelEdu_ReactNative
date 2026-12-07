@@ -19,9 +19,7 @@ const {
 const isMissingRpcError = (error) =>
   Boolean(
     error &&
-      (error.code === '42883' ||
-        error.code === 'PGRST202' ||
-        String(error.message || '').includes('save_lesson_progress_atomic')),
+      (error.code === '42883' || error.code === 'PGRST202'),
   );
 
 // ======================================================
