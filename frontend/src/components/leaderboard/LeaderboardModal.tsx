@@ -148,7 +148,7 @@ export default function LeaderboardModal({
                 </View>
                 <View style={styles.myRankScorePill}>
                   <Text style={styles.myRankScoreText}>
-                    {currentBoard.myRank.score} {unitLabel}
+                    {Math.round(currentBoard.myRank.score)} {unitLabel}
                   </Text>
                 </View>
               </View>
@@ -213,7 +213,7 @@ export default function LeaderboardModal({
                       </View>
 
                       <View style={styles.scoreBadge}>
-                        <Text style={styles.scoreValue}>{entry.score}</Text>
+                        <Text style={styles.scoreValue}>{Math.round(entry.score)}</Text>
                         <Text style={styles.scoreUnit}>{unitLabel}</Text>
                       </View>
                     </View>

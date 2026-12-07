@@ -19,8 +19,9 @@ const STAR_THRESHOLDS = {
 
 // Trần điểm tối đa hợp lệ cho mỗi lượt chơi theo từng gameId
 const GAME_SCORE_CAPS = {
-  pixel_runner: 500,
-  whack_a_mole: 500,
+  // Arcade hồi năng lượng (+15% táo, +10% trả lời đúng câu hỏi) nên trần 1000 bảo vệ BXH mà không chặn bé chơi giỏi
+  pixel_runner: 1000,
+  whack_a_mole: 1000,
   mixed_challenge: 160,
   match_words: 100,
   fill_blank: 120,

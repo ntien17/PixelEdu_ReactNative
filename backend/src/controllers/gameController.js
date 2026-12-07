@@ -86,13 +86,13 @@ exports.saveGameScore = async (req, res) => {
     }
 
     const maxAllowedScore = GAME_SCORE_CAPS[cleanGame];
-    const cleanScore = Math.round(score);
+    let cleanScore = Math.round(score);
 
     if (cleanScore > maxAllowedScore) {
-      return res.status(400).json({
-        success: false,
-        error: `Điểm vượt quá giới hạn tối đa (${maxAllowedScore}) cho trò chơi '${cleanGame}'`,
-      });
+      console.warn(
+        `Game score clamped: user=${userId} game=${cleanGame} rawScore=${cleanScore} cap=${maxAllowedScore}`,
+      );
+      cleanScore = maxAllowedScore;
     }
 
     const { data: existing, error: fetchError } = await supabase

@@ -243,6 +243,8 @@ export default function LessonLearningScreen() {
         clientAttemptIdRef.current,
       );
 
+      clientAttemptIdRef.current = null;
+
       const percentage =
         questions.length > 0
           ? Math.round((finalPoints / questions.length) * 100)

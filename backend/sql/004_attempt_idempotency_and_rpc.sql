@@ -6,7 +6,14 @@
 --   2. Thêm cột client_attempt_id vào lesson_attempts + UNIQUE (user_id, client_attempt_id)
 --      để chống gửi trùng ở tầng DB.
 --   3. Tạo Postgres RPC save_lesson_progress_atomic(...) thực hiện ghi
---      lesson_attempts + cộng XP vào user_progress trong 1 transaction nguyên tử.
+--      lesson_attempts + cộng XP vào user_progress trong 1 transaction nguyên tử,
+--      có pg_advisory_xact_lock theo (user_id, lesson_id) để chống race condition.
+--
+-- Lý do bỏ SECURITY DEFINER & giới hạn quyền EXECUTE:
+--   - Backend gọi RPC này bằng SUPABASE_SERVICE_ROLE_KEY (role service_role),
+--     nên không cần SECURITY DEFINER.
+--   - Thu hồi quyền EXECUTE khỏi PUBLIC, anon, authenticated và chỉ GRANT cho
+--     service_role để client không thể gọi trực tiếp hàm này qua PostgREST.
 --
 -- Chạy lại nhiều lần vẫn an toàn.
 -- ============================================================================
@@ -38,7 +45,7 @@ BEGIN
   END IF;
 END $$;
 
--- 3. Hàm Postgres nguyên tử lưu attempt + cập nhật user_progress
+-- 3. Hàm Postgres nguyên tử lưu attempt + cập nhật user_progress (SECURITY INVOKER mặc định)
 CREATE OR REPLACE FUNCTION public.save_lesson_progress_atomic(
   p_user_id uuid,
   p_lesson_id uuid,
@@ -71,7 +78,6 @@ RETURNS TABLE (
   is_duplicate boolean
 )
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
@@ -87,6 +93,10 @@ DECLARE
   v_ratio numeric := 0;
   v_prog_row public.user_progress%ROWTYPE;
 BEGIN
+  -- 0. Khóa giao dịch theo (user_id, lesson_id) trước khi kiểm tra trùng & đọc user_progress
+  --    để 2 request đồng thời xếp hàng tuần tự, không cùng tính "lần đầu" và không lỗi 500 khi trùng client_attempt_id
+  PERFORM pg_advisory_xact_lock(hashtext(p_user_id::text), hashtext(p_lesson_id::text));
+
   -- 1. Kiểm tra gửi trùng theo (user_id, client_attempt_id)
   IF p_client_attempt_id IS NOT NULL AND length(trim(p_client_attempt_id)) > 0 THEN
     SELECT * INTO v_existing_attempt
@@ -122,7 +132,7 @@ BEGIN
     END IF;
   END IF;
 
-  -- 2. Khóa dòng user_progress hiện có (nếu có) để tránh race condition khi cộng XP
+  -- 2. Khóa dòng user_progress hiện có (nếu có)
   SELECT * INTO v_existing_prog
   FROM public.user_progress
   WHERE user_id = p_user_id
@@ -230,5 +240,14 @@ BEGIN
     false;
 END;
 $$;
+
+-- 4. Chỉ cho phép backend (service_role) thực thi hàm RPC này
+REVOKE EXECUTE ON FUNCTION public.save_lesson_progress_atomic(
+  uuid, uuid, text, numeric, integer, integer, integer, boolean, integer, jsonb, numeric, numeric
+) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.save_lesson_progress_atomic(
+  uuid, uuid, text, numeric, integer, integer, integer, boolean, integer, jsonb, numeric, numeric
+) TO service_role;
 
 COMMIT;

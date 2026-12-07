@@ -127,10 +127,23 @@ exports.saveProgress = async (req, res) => {
       });
     }
 
-    const cleanClientAttemptId =
-      typeof clientAttemptId === 'string' && clientAttemptId.trim()
-        ? clientAttemptId.trim()
-        : null;
+    let cleanClientAttemptId = null;
+    if (clientAttemptId !== undefined && clientAttemptId !== null) {
+      if (typeof clientAttemptId !== 'string') {
+        return res.status(400).json({
+          success: false,
+          error: 'clientAttemptId phải là chuỗi',
+        });
+      }
+      const trimmed = clientAttemptId.trim();
+      if (!trimmed || trimmed.length > 64) {
+        return res.status(400).json({
+          success: false,
+          error: 'clientAttemptId không hợp lệ (tối đa 64 ký tự)',
+        });
+      }
+      cleanClientAttemptId = trimmed;
+    }
 
     const hasAnswers = Array.isArray(answers) && answers.length > 0;
 
