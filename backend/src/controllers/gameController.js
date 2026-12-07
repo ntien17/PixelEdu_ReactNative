@@ -1,12 +1,8 @@
 const supabase = require("../config/supabase");
-
-const isMissingTableError = (error) =>
-  Boolean(
-    error &&
-      (error.code === "42P01" ||
-        error.code === "PGRST205" ||
-        String(error.message || "").includes("game_scores")),
-  );
+const {
+  GAME_SCORE_CAPS,
+  VALID_GAME_IDS,
+} = require("../constants/gamification");
 
 /**
  * GET /api/games/my-scores
@@ -21,12 +17,6 @@ exports.getMyScores = async (req, res) => {
       .eq("user_id", userId);
 
     if (error) {
-      if (isMissingTableError(error)) {
-        return res.status(200).json({
-          success: true,
-          data: { scores: [], totalBestScore: 0 },
-        });
-      }
       return res.status(500).json({
         success: false,
         error: error.message,
@@ -60,7 +50,7 @@ exports.getMyScores = async (req, res) => {
 
 /**
  * POST /api/games/scores
- * Lưu hoặc cập nhật kỷ lục điểm trò chơi.
+ * Lưu hoặc cập nhật kỷ lục điểm trò chơi (kiểm tra gameId hợp lệ và giới hạn điểm tối đa).
  */
 exports.saveGameScore = async (req, res) => {
   try {
@@ -75,7 +65,7 @@ exports.saveGameScore = async (req, res) => {
       !subjectId.trim() ||
       !gameId.trim() ||
       typeof score !== "number" ||
-      Number.isNaN(score) ||
+      !Number.isFinite(score) ||
       score < 0
     ) {
       return res.status(400).json({
@@ -87,7 +77,23 @@ exports.saveGameScore = async (req, res) => {
     const cleanGrade = grade.trim();
     const cleanSubject = subjectId.trim();
     const cleanGame = gameId.trim();
+
+    if (!VALID_GAME_IDS.includes(cleanGame)) {
+      return res.status(400).json({
+        success: false,
+        error: `gameId '${cleanGame}' không hợp lệ`,
+      });
+    }
+
+    const maxAllowedScore = GAME_SCORE_CAPS[cleanGame];
     const cleanScore = Math.round(score);
+
+    if (cleanScore > maxAllowedScore) {
+      return res.status(400).json({
+        success: false,
+        error: `Điểm vượt quá giới hạn tối đa (${maxAllowedScore}) cho trò chơi '${cleanGame}'`,
+      });
+    }
 
     const { data: existing, error: fetchError } = await supabase
       .from("game_scores")
@@ -99,18 +105,6 @@ exports.saveGameScore = async (req, res) => {
       .maybeSingle();
 
     if (fetchError) {
-      if (isMissingTableError(fetchError)) {
-        return res.status(200).json({
-          success: true,
-          data: {
-            grade: cleanGrade,
-            subjectId: cleanSubject,
-            gameId: cleanGame,
-            bestScore: cleanScore,
-            playsCount: 1,
-          },
-        });
-      }
       return res.status(500).json({
         success: false,
         error: fetchError.message,

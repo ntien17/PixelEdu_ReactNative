@@ -182,7 +182,7 @@ export default function LeaderboardModal({
 
                   return (
                     <View
-                      key={entry.userId}
+                      key={`${activeTab}-${entry.rank}-${entry.displayName}`}
                       style={[
                         styles.rowCard,
                         SHADOWS.sm,

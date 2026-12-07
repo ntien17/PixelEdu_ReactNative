@@ -889,6 +889,8 @@ async function seed() {
     }
   }
 
+  const forceUpdate = process.argv.includes("--force");
+
   const BATCH_SIZE = 50;
   for (let i = 0; i < toInsert.length; i += BATCH_SIZE) {
     const chunk = toInsert.slice(i, i + BATCH_SIZE);
@@ -899,25 +901,56 @@ async function seed() {
     }
   }
 
-  for (const row of toUpdate) {
-    const { id, ...fields } = row;
-    let lastError = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const { error } = await supabase.from("lessons").update(fields).eq("id", id);
-      if (!error) {
-        lastError = null;
-        break;
+  let updatedCount = 0;
+  if (!forceUpdate) {
+    console.log(
+      `Chế độ mặc định (chỉ thêm mới): bỏ qua ${toUpdate.length} bài đã tồn tại. Dùng --force nếu muốn ghi đè nội dung.`,
+    );
+  } else if (toUpdate.length > 0) {
+    const updateIds = toUpdate.map((r) => r.id);
+    const { data: attemptRefs } = await supabase
+      .from("lesson_attempts")
+      .select("lesson_id")
+      .in("lesson_id", updateIds);
+    const lessonsWithAttempts = new Set(
+      (attemptRefs || []).map((a) => a.lesson_id),
+    );
+
+    for (const row of toUpdate) {
+      if (lessonsWithAttempts.has(row.id)) {
+        console.warn(
+          `⚠️ Cảnh báo: Bài "${row.title}" (${row.id}) đã có dữ liệu lesson_attempts — chỉ cập nhật description & content, giữ nguyên stars/unlocked/reward_xp/badge.`,
+        );
       }
-      lastError = error;
-      await new Promise((r) => setTimeout(r, 400 * attempt));
-    }
-    if (lastError) {
-      console.error(`Lỗi update bài ${id}:`, lastError);
-      process.exit(1);
+
+      // Khi --force chỉ cập nhật nội dung, không đụng stars, unlocked, reward_xp, badge
+      const safeFields = {
+        description: row.description,
+        content: row.content,
+      };
+
+      let lastError = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const { error } = await supabase
+          .from("lessons")
+          .update(safeFields)
+          .eq("id", row.id);
+        if (!error) {
+          lastError = null;
+          updatedCount += 1;
+          break;
+        }
+        lastError = error;
+        await new Promise((r) => setTimeout(r, 400 * attempt));
+      }
+      if (lastError) {
+        console.error(`Lỗi update bài ${row.id}:`, lastError);
+        process.exit(1);
+      }
     }
   }
 
-  console.log(`Hoàn tất! Đã thêm mới ${toInsert.length} bài, cập nhật ${toUpdate.length} bài.`);
+  console.log(`Hoàn tất! Đã thêm mới ${toInsert.length} bài, cập nhật ${updatedCount} bài.`);
   process.exit(0);
 }
 

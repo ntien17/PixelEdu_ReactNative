@@ -1,19 +1,21 @@
 const supabase = require("../config/supabase");
 
 const TOP_LIMIT = 20;
+const USER_CACHE_TTL_MS = 5 * 60 * 1000; // Cache thông tin hiển thị học sinh trong 5 phút
 
-const isMissingTableError = (error) =>
-  Boolean(
-    error &&
-      (error.code === "42P01" ||
-        error.code === "PGRST205" ||
-        String(error.message || "").includes("game_scores")),
-  );
+let cachedUserMap = null;
+let cachedUserMapExpiresAt = 0;
 
 /**
  * Lấy map thông tin hiển thị của học sinh (chỉ dùng nickname/full_name, TUYỆT ĐỐI không dùng email).
+ * Cache trong bộ nhớ 5 phút để tránh gọi auth.admin.listUsers mỗi request.
  */
 async function getUserDisplayMap() {
+  const now = Date.now();
+  if (cachedUserMap && now < cachedUserMapExpiresAt) {
+    return cachedUserMap;
+  }
+
   const map = new Map();
   let page = 1;
   const perPage = 1000;
@@ -42,6 +44,8 @@ async function getUserDisplayMap() {
     page += 1;
   }
 
+  cachedUserMap = map;
+  cachedUserMapExpiresAt = now + USER_CACHE_TTL_MS;
   return map;
 }
 
@@ -60,7 +64,6 @@ function buildRankedList(scoreRows, userMap, currentUserId) {
 
     return {
       rank: idx + 1,
-      userId: item.userId,
       displayName: profile.displayName,
       avatar: profile.avatar,
       grade: profile.grade,
@@ -137,12 +140,6 @@ exports.getGamesLeaderboard = async (req, res) => {
     ]);
 
     if (error) {
-      if (isMissingTableError(error)) {
-        return res.status(200).json({
-          success: true,
-          data: { top: [], myRank: null, totalUsers: 0 },
-        });
-      }
       return res.status(500).json({
         success: false,
         error: error.message,

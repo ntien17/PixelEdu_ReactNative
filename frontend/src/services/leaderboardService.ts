@@ -4,7 +4,6 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 export interface LeaderboardEntry {
   rank: number;
-  userId: string;
   displayName: string;
   avatar: string;
   grade: string;

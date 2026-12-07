@@ -169,6 +169,12 @@ exports.saveProgress = async (req, res) => {
       const lessonQuestions = Array.isArray(lessonRow.content?.questions)
         ? lessonRow.content.questions
         : [];
+      if (lessonQuestions.length > 0 && answers.length !== lessonQuestions.length) {
+        return res.status(400).json({
+          success: false,
+          error: `Số lượng câu trả lời (${answers.length}) không khớp số câu hỏi của bài học (${lessonQuestions.length})`,
+        });
+      }
       const graded = gradeLessonAnswers(lessonQuestions, answers);
       finalTotalQuestions = graded.totalQuestions;
       finalCorrectAnswers = graded.correctAnswers;
@@ -179,6 +185,57 @@ exports.saveProgress = async (req, res) => {
 
     const isCompleted = completed === true;
     const now = new Date().toISOString();
+
+    // Chống gửi trùng (double-tap / retry trong vòng 5 giây cùng user, lesson, score, total)
+    const dedupWindowIso = new Date(Date.now() - 5000).toISOString();
+    const { data: recentDup } = await supabase
+      .from('lesson_attempts')
+      .select('id, score, total, xp_earned, stars, created_at')
+      .eq('user_id', userId)
+      .eq('lesson_id', lessonId)
+      .eq('score', Math.max(0, finalScore))
+      .eq('total', Math.max(0, finalTotalQuestions))
+      .gte('created_at', dedupWindowIso)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (recentDup) {
+      const { data: currentProg } = await supabase
+        .from('user_progress')
+        .select('id, lesson_id, score, total_questions, correct_answers, xp_earned, stars, completed, completed_at, created_at, updated_at')
+        .eq('user_id', userId)
+        .eq('lesson_id', lessonId)
+        .maybeSingle();
+
+      if (currentProg) {
+        return res.status(200).json({
+          success: true,
+          message: 'Đã ghi nhận kết quả trước đó (bỏ qua gửi trùng)',
+          data: {
+            id: currentProg.id,
+            lessonId: currentProg.lesson_id,
+            score: currentProg.score,
+            totalQuestions: currentProg.total_questions ?? 0,
+            correctAnswers: currentProg.correct_answers ?? 0,
+            xpEarned: currentProg.xp_earned ?? 0,
+            stars: currentProg.stars ?? 0,
+            completed: currentProg.completed === true,
+            completedAt: currentProg.completed_at,
+            createdAt: currentProg.created_at,
+            updatedAt: currentProg.updated_at,
+            attemptId: recentDup.id,
+            attemptStars: recentDup.stars ?? 0,
+            attemptXpEarned: recentDup.xp_earned ?? 0,
+            xpGained: recentDup.xp_earned ?? 0,
+            isFirstCompletion: false,
+            isFirstAttempt: false,
+            duplicate: true,
+            newAchievements: [],
+          },
+        });
+      }
+    }
 
     // Kiểm tra tiến độ hiện có để xác định lần đầu hay làm lại
     const { data: existingProgress, error: existingErr } = await supabase
@@ -284,6 +341,10 @@ exports.saveProgress = async (req, res) => {
 
     if (error) {
       console.error('Save progress error:', error);
+      // Rollback bù nếu lưu user_progress thất bại sau khi đã insert lesson_attempts
+      if (attemptId) {
+        await supabase.from('lesson_attempts').delete().eq('id', attemptId);
+      }
       return res.status(500).json({
         success: false,
         error: error.message,
@@ -308,7 +369,10 @@ exports.saveProgress = async (req, res) => {
       attemptId,
       attemptStars,
       attemptXpEarned,
+      xpGained: attemptXpEarned,
       isFirstCompletion,
+      isFirstAttempt: isFirstCompletion,
+      duplicate: false,
       newAchievements,
     };
 

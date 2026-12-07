@@ -17,6 +17,22 @@ const STAR_THRESHOLDS = {
   TWO: 50,
 };
 
+// Trần điểm tối đa hợp lệ cho mỗi lượt chơi theo từng gameId
+const GAME_SCORE_CAPS = {
+  pixel_runner: 500,
+  whack_a_mole: 500,
+  mixed_challenge: 250,
+  match_words: 150,
+  fill_blank: 200,
+  drag_drop_cards: 200,
+  quick_hands: 250,
+  memory_flip: 150,
+  guess_vocab: 200,
+  quiz_battle: 250,
+};
+
+const VALID_GAME_IDS = Object.keys(GAME_SCORE_CAPS);
+
 const VN_TIMEZONE_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 /**
@@ -183,6 +199,8 @@ module.exports = {
   UNLOCK_PASS_PERCENT,
   DAILY_GOAL_DEFAULT,
   STAR_THRESHOLDS,
+  GAME_SCORE_CAPS,
+  VALID_GAME_IDS,
   LEVEL_TIERS,
   toVietnamDateKey,
   getVietnamTodayKey,
