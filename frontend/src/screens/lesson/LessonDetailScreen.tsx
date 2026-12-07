@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { COLORS, TOUCH_TARGETS } from '../../constants/theme';
 import {
@@ -55,21 +55,24 @@ export default function LessonDetailScreen() {
     }
   }, [id]);
 
-  React.useEffect(() => {
-    loadLesson();
-  }, [loadLesson]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadLesson();
+    }, [loadLesson]),
+  );
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/lessons');
   };
 
+  const unlocked = lesson ? (lesson.isUnlocked ?? lesson.unlocked) : false;
 
-    const handleStartLesson = () => {
-    if (!lesson) return;
+  const handleStartLesson = () => {
+    if (!lesson || !unlocked) return;
 
     router.push({ pathname: '/lesson/learn/[id]', params: { id: lesson.id } });
-    };
+  };
 
   if (loading) {
     return (
@@ -248,34 +251,41 @@ export default function LessonDetailScreen() {
               <Text
                 style={[
                   styles.infoValue,
-                  lesson.unlocked
+                  unlocked
                     ? styles.unlocked
                     : styles.locked,
                 ]}
               >
-                {lesson.unlocked
+                {unlocked
                   ? 'Đã mở khóa'
-                  : 'Đã khóa'}
+                  : 'Chưa mở khóa'}
               </Text>
             </View>
           </View>
         </View>
 
+        {!unlocked && lesson.lockReason ? (
+          <View style={styles.lockReasonBanner}>
+            <Text style={styles.lockReasonTitle}>🔒 Chưa mở khóa</Text>
+            <Text style={styles.lockReasonText}>{lesson.lockReason}</Text>
+          </View>
+        ) : null}
+
         {/* START BUTTON */}
         <Pressable
           style={({ pressed }) => [
             styles.startButton,
-            !lesson.unlocked &&
+            !unlocked &&
               styles.startButtonDisabled,
             pressed && styles.pressed,
           ]}
           onPress={handleStartLesson}
-          disabled={!lesson.unlocked}
+          disabled={!unlocked}
         >
           <Text style={styles.startButtonText}>
-            {lesson.unlocked
+            {unlocked
               ? '🚀 Bắt đầu học'
-              : '🔒 Bài học đã khóa'}
+              : '🔒 Bài học chưa mở khóa'}
           </Text>
         </Pressable>
 
@@ -579,5 +589,27 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.8,
     transform: [{ scale: 0.98 }],
+  },
+
+  lockReasonBanner: {
+    backgroundColor: COLORS.warningLight,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.warning,
+    padding: 14,
+    marginBottom: 14,
+  },
+
+  lockReasonTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.warningText,
+    marginBottom: 4,
+  },
+
+  lockReasonText: {
+    fontSize: 13,
+    color: COLORS.warningText,
+    lineHeight: 19,
   },
 });
