@@ -11,6 +11,8 @@ const lessonRoutes = require("./routes/lessonRoutes");
 const app = express();
 
 const progressRoutes = require("./routes/progressRoutes");
+const gameRoutes = require("./routes/gameRoutes");
+const leaderboardRoutes = require("./routes/leaderboardRoutes");
 
 const adminAuthRoutes = require("./routes/adminAuthRoutes");
 const adminLessonRoutes = require("./routes/adminLessonRoutes");
@@ -99,6 +101,10 @@ app.use("/api/auth", authRoutes);
 app.use("/api/lessons", lessonRoutes);
 
 app.use("/api/progress", progressRoutes);
+
+app.use("/api/games", gameRoutes);
+
+app.use("/api/leaderboard", leaderboardRoutes);
 
 app.use("/api/admin/auth", adminAuthRoutes);
 

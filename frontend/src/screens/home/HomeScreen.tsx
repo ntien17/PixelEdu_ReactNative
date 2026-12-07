@@ -14,6 +14,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GradeCard from '../../components/curriculum/GradeCard';
+import LeaderboardModal from '../../components/leaderboard/LeaderboardModal';
 import { evaluatePixelBadges } from '../../constants/badges';
 import { GRADES, type GradeConfig, type GradeName } from '../../constants/curriculum';
 import {
@@ -28,6 +29,7 @@ import {
 } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { getLessons, type Lesson } from '../../services/lessonService';
+import { getMyGameScores } from '../../services/gameService';
 import { getMyProgress, type UserProgress } from '../../services/progressService';
 
 export default function HomeScreen() {
@@ -36,6 +38,8 @@ export default function HomeScreen() {
 
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [progress, setProgress] = useState<UserProgress[]>([]);
+  const [gamePoints, setGamePoints] = useState(0);
+  const [leaderboardVisible, setLeaderboardVisible] = useState(false);
   const [selectedGrade, setSelectedGrade] = useState<GradeName>(
     (session?.user?.user_metadata?.grade as GradeName) || 'Lớp 1',
   );
@@ -46,12 +50,14 @@ export default function HomeScreen() {
   const loadData = useCallback(async () => {
     try {
       setError('');
-      const [lessonsData, progressData] = await Promise.all([
+      const [lessonsData, progressData, gameScoreData] = await Promise.all([
         getLessons(),
         getMyProgress().catch(() => [] as UserProgress[]),
+        getMyGameScores().catch(() => ({ scores: [], totalBestScore: 0 })),
       ]);
       setLessons(lessonsData);
       setProgress(progressData);
+      setGamePoints(gameScoreData.totalBestScore || 0);
     } catch (err: any) {
       console.error('HomeScreen loadData error:', err);
       setError(err?.message || 'Không thể tải dữ liệu học tập.');
@@ -229,12 +235,20 @@ export default function HomeScreen() {
           <View style={styles.achievementCard}>
             <View style={styles.achievementHeader}>
               <Text style={styles.achievementTitle}>🏆 Bảng thành tích của bạn</Text>
-              <Pressable
-                onPress={() => router.push('/(tabs)/progress')}
-                accessibilityRole="button"
-              >
-                <Text style={styles.achievementLink}>Chi tiết ›</Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: SPACING.md, alignItems: 'center' }}>
+                <Pressable
+                  onPress={() => setLeaderboardVisible(true)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.achievementLink}>🏅 Xếp hạng</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push('/(tabs)/progress')}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.achievementLink}>Chi tiết ›</Text>
+                </Pressable>
+              </View>
             </View>
 
             <View style={styles.statsRow}>
@@ -243,15 +257,7 @@ export default function HomeScreen() {
                 <Text style={[styles.statValue, { color: COLORS.secondaryText }]}>
                   {stats.completedLessons}
                 </Text>
-                <Text style={styles.statLabel}>Bài đã hoàn thành</Text>
-              </View>
-
-              <View style={[styles.statCard, { backgroundColor: COLORS.successLight }]}>
-                <Text style={styles.statIcon}>✅</Text>
-                <Text style={[styles.statValue, { color: COLORS.successText }]}>
-                  {stats.totalCorrect}
-                </Text>
-                <Text style={styles.statLabel}>Câu trả lời đúng</Text>
+                <Text style={styles.statLabel}>Bài hoàn thành</Text>
               </View>
 
               <View style={[styles.statCard, { backgroundColor: COLORS.warningLight }]}>
@@ -259,7 +265,15 @@ export default function HomeScreen() {
                 <Text style={[styles.statValue, { color: COLORS.warningText }]}>
                   {stats.totalXP}
                 </Text>
-                <Text style={styles.statLabel}>Tổng điểm XP</Text>
+                <Text style={styles.statLabel}>XP Bài học</Text>
+              </View>
+
+              <View style={[styles.statCard, { backgroundColor: COLORS.infoLight }]}>
+                <Text style={styles.statIcon}>🎮</Text>
+                <Text style={[styles.statValue, { color: COLORS.infoText }]}>
+                  {gamePoints}
+                </Text>
+                <Text style={styles.statLabel}>Điểm Trò chơi</Text>
               </View>
             </View>
 
@@ -293,6 +307,12 @@ export default function HomeScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <LeaderboardModal
+        visible={leaderboardVisible}
+        initialTab="lessons"
+        onClose={() => setLeaderboardVisible(false)}
+      />
     </SafeAreaView>
   );
 }

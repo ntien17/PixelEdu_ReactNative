@@ -12,6 +12,11 @@ import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GamePlayModal from '../../components/games/GamePlayModal';
+import LeaderboardModal from '../../components/leaderboard/LeaderboardModal';
+import {
+  getMyGameScores,
+  saveGameScore,
+} from '../../services/gameService';
 import {
   getGradeConfig,
   getSubjectConfig,
@@ -47,6 +52,7 @@ export default function GamesScreen() {
   );
   const [selectedSubject, setSelectedSubject] = useState<SubjectId | 'all'>('all');
   const [activeGame, setActiveGame] = useState<GameDefinition | null>(null);
+  const [leaderboardVisible, setLeaderboardVisible] = useState(false);
   const [bestScores, setBestScores] = useState<Record<string, number>>({});
 
   useFocusEffect(
@@ -54,6 +60,22 @@ export default function GamesScreen() {
       AsyncStorage.getItem(GAME_SCORES_KEY)
         .then((raw) => {
           if (raw) setBestScores(JSON.parse(raw));
+        })
+        .catch(() => {});
+
+      getMyGameScores()
+        .then((res) => {
+          if (res.scores.length > 0) {
+            setBestScores((prev) => {
+              const merged = { ...prev };
+              for (const item of res.scores) {
+                const k = `${item.grade}::${item.subjectId}::${item.gameId}`;
+                merged[k] = Math.max(merged[k] || 0, item.bestScore);
+              }
+              void AsyncStorage.setItem(GAME_SCORES_KEY, JSON.stringify(merged));
+              return merged;
+            });
+          }
         })
         .catch(() => {});
     }, []),
@@ -82,6 +104,12 @@ export default function GamesScreen() {
       void AsyncStorage.setItem(GAME_SCORES_KEY, JSON.stringify(updated));
       return updated;
     });
+    void saveGameScore({
+      grade: selectedGrade,
+      subjectId: selectedSubject,
+      gameId,
+      score,
+    }).catch(() => {});
   };
 
   const handleSelectGrade = (grade: GradeName) => {
@@ -108,14 +136,32 @@ export default function GamesScreen() {
         <View style={styles.innerContainer}>
           {/* HEADER */}
           <View style={styles.headerRow}>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.pageTitle}>🎮 Pixel Trò Chơi</Text>
               <Text style={styles.pageSubtitle}>
-                Vừa chơi vừa học theo từng lớp & môn học
+                Điểm trò chơi tách riêng với điểm XP bài học
               </Text>
             </View>
-            <View style={styles.pointsPill}>
-              <Text style={styles.pointsText}>🏆 {totalBestPoints} điểm</Text>
+            <View style={{ flexDirection: 'row', gap: SPACING.sm, alignItems: 'center' }}>
+              <View style={styles.pointsPill}>
+                <Text style={styles.pointsText}>🎮 {totalBestPoints} điểm</Text>
+              </View>
+              <Pressable
+                onPress={() => setLeaderboardVisible(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.pointsPill,
+                  {
+                    backgroundColor: ACCENT_THEMES.purple.solid,
+                    borderColor: ACCENT_THEMES.purple.border,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.pointsText, { color: COLORS.white }]}>
+                  🏆 Xếp hạng
+                </Text>
+              </Pressable>
             </View>
           </View>
 
@@ -272,6 +318,12 @@ export default function GamesScreen() {
         subjectLabel={subjectLabel}
         onClose={() => setActiveGame(null)}
         onFinish={handleFinishGame}
+      />
+
+      <LeaderboardModal
+        visible={leaderboardVisible}
+        initialTab="games"
+        onClose={() => setLeaderboardVisible(false)}
       />
     </SafeAreaView>
   );
