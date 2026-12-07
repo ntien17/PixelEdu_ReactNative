@@ -1,16 +1,27 @@
 const supabase = require('../config/supabase');
+const {
+  DAILY_GOAL_DEFAULT,
+  computeAttemptXP,
+  computeLevelFromXP,
+  computeStars,
+  computeStreakDays,
+  getVietnamTodayKey,
+  toVietnamDateKey,
+} = require('../constants/gamification');
+const { gradeLessonAnswers } = require('../utils/questionGrading');
+const {
+  checkAndUnlockAchievements,
+  getUserAchievements,
+} = require('../services/achievementService');
 
 // ======================================================
-// LẤY TIẾN ĐỘ CỦA NGƯỜI DÙNG HIỆN TẠI
+// LẤY TIẾN ĐỘ CỦA NGƯỜI DÙNG HIỆN TẠI (điểm cao nhất & tổng XP)
 // ======================================================
 exports.getMyProgress = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    const {
-      data,
-      error,
-    } = await supabase
+    const { data, error } = await supabase
       .from('user_progress')
       .select(`
         id,
@@ -19,11 +30,11 @@ exports.getMyProgress = async (req, res) => {
         total_questions,
         correct_answers,
         xp_earned,
+        stars,
         completed,
         completed_at,
         created_at,
         updated_at,
-
         lessons (
           id,
           title,
@@ -35,111 +46,47 @@ exports.getMyProgress = async (req, res) => {
         )
       `)
       .eq('user_id', userId)
-      .order('updated_at', {
-        ascending: false,
-      });
+      .order('updated_at', { ascending: false });
 
     if (error) {
-      console.error(
-        'Get progress error:',
-        error
-      );
-
+      console.error('Get progress error:', error);
       return res.status(500).json({
         success: false,
         error: error.message,
       });
     }
 
-    /*
-     * ==================================================
-     * FORMAT DATA FOR FRONTEND
-     *
-     * Supabase:
-     * snake_case
-     *
-     * Frontend:
-     * camelCase
-     * ==================================================
-     */
-
-    const formattedData = (data || []).map(
-      item => ({
-        // ==========================
-        // PROGRESS INFO
-        // ==========================
-
-        id: item.id,
-
-        lessonId:
-          item.lesson_id,
-
-        score:
-          item.score,
-
-        totalQuestions:
-          item.total_questions ?? 0,
-
-        correctAnswers:
-          item.correct_answers ?? 0,
-
-        xpEarned:
-          item.xp_earned ?? 0,
-
-        completed:
-          item.completed === true,
-
-        completedAt:
-          item.completed_at,
-
-        createdAt:
-          item.created_at,
-
-        updatedAt:
-          item.updated_at,
-
-        // ==========================
-        // LESSON INFO
-        // ==========================
-
-        lesson: item.lessons
-          ? {
-              id:
-                item.lessons.id,
-
-              title:
-                item.lessons.title,
-
-              subjectId:
-                item.lessons.subject_id,
-
-              grade:
-                item.lessons.grade,
-
-              rewardXP:
-                item.lessons.reward_xp ?? 0,
-
-              badge:
-                item.lessons.badge,
-
-              description:
-                item.lessons.description,
-            }
-          : null,
-      })
-    );
+    const formattedData = (data || []).map((item) => ({
+      id: item.id,
+      lessonId: item.lesson_id,
+      score: item.score,
+      totalQuestions: item.total_questions ?? 0,
+      correctAnswers: item.correct_answers ?? 0,
+      xpEarned: item.xp_earned ?? 0,
+      stars: item.stars ?? 0,
+      completed: item.completed === true,
+      completedAt: item.completed_at,
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
+      lesson: item.lessons
+        ? {
+            id: item.lessons.id,
+            title: item.lessons.title,
+            subjectId: item.lessons.subject_id,
+            grade: item.lessons.grade,
+            rewardXP: item.lessons.reward_xp ?? 0,
+            badge: item.lessons.badge,
+            description: item.lessons.description,
+          }
+        : null,
+    }));
 
     return res.status(200).json({
       success: true,
       data: formattedData,
     });
-
   } catch (error) {
-    console.error(
-      'Get progress server error:',
-      error
-    );
-
+    console.error('Get progress server error:', error);
     return res.status(500).json({
       success: false,
       error: 'Lỗi server',
@@ -147,29 +94,20 @@ exports.getMyProgress = async (req, res) => {
   }
 };
 
-
 // ======================================================
-// LƯU / CẬP NHẬT TIẾN ĐỘ
+// LƯU / CẬP NHẬT TIẾN ĐỘ (tương thích ngược + lesson_attempts + achievements)
 // ======================================================
 exports.saveProgress = async (req, res) => {
   try {
     const userId = req.user.id;
-
-    /*
-     * Frontend gửi camelCase
-     */
     const {
       lessonId,
       score,
       totalQuestions,
       correctAnswers,
-      xpEarned,
       completed,
-    } = req.body;
-
-    // ==================================================
-    // VALIDATE LESSON
-    // ==================================================
+      answers,
+    } = req.body || {};
 
     if (!lessonId) {
       return res.status(400).json({
@@ -178,130 +116,157 @@ exports.saveProgress = async (req, res) => {
       });
     }
 
-    // ==================================================
-    // VALIDATE DATA
-    // ==================================================
+    const hasAnswers = Array.isArray(answers) && answers.length > 0;
 
-    if (
-      typeof score !== 'number' ||
-      typeof totalQuestions !== 'number' ||
-      typeof correctAnswers !== 'number' ||
-      typeof xpEarned !== 'number'
-    ) {
-      return res.status(400).json({
+    if (!hasAnswers) {
+      if (
+        typeof score !== 'number' ||
+        typeof totalQuestions !== 'number' ||
+        typeof correctAnswers !== 'number'
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: 'Dữ liệu tiến độ không hợp lệ',
+        });
+      }
+
+      if (totalQuestions < 0 || correctAnswers < 0 || score < 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Dữ liệu điểm số không hợp lệ',
+        });
+      }
+
+      if (correctAnswers > totalQuestions) {
+        return res.status(400).json({
+          success: false,
+          error: 'Số câu đúng không thể lớn hơn tổng số câu',
+        });
+      }
+    }
+
+    // Lấy thông tin bài học từ DB để tính XP & chấm đáp án ở server
+    const { data: lessonRow, error: lessonErr } = await supabase
+      .from('lessons')
+      .select('id, reward_xp, content')
+      .eq('id', lessonId)
+      .single();
+
+    if (lessonErr || !lessonRow) {
+      return res.status(404).json({
         success: false,
-        error:
-          'Dữ liệu tiến độ không hợp lệ',
+        error: 'Không tìm thấy bài học',
       });
     }
 
-    // ==================================================
-    // VALIDATE QUESTION DATA
-    // ==================================================
+    let finalTotalQuestions = Number(totalQuestions) || 0;
+    let finalCorrectAnswers = Number(correctAnswers) || 0;
+    let finalScore = Number(score) || 0;
+    let pointsScore = finalScore;
+    let gradedAnswers = [];
 
-    if (totalQuestions < 0) {
-      return res.status(400).json({
+    if (hasAnswers) {
+      const lessonQuestions = Array.isArray(lessonRow.content?.questions)
+        ? lessonRow.content.questions
+        : [];
+      const graded = gradeLessonAnswers(lessonQuestions, answers);
+      finalTotalQuestions = graded.totalQuestions;
+      finalCorrectAnswers = graded.correctAnswers;
+      finalScore = graded.score;
+      pointsScore = graded.pointsScore;
+      gradedAnswers = graded.gradedAnswers;
+    }
+
+    const isCompleted = completed === true;
+    const now = new Date().toISOString();
+
+    // Kiểm tra tiến độ hiện có để xác định lần đầu hay làm lại
+    const { data: existingProgress, error: existingErr } = await supabase
+      .from('user_progress')
+      .select('id, score, total_questions, correct_answers, xp_earned, stars, completed, completed_at')
+      .eq('user_id', userId)
+      .eq('lesson_id', lessonId)
+      .maybeSingle();
+
+    if (existingErr) {
+      console.error('Fetch existing progress error:', existingErr);
+      return res.status(500).json({
         success: false,
-        error:
-          'totalQuestions không hợp lệ',
+        error: existingErr.message,
       });
     }
 
-    if (correctAnswers < 0) {
-      return res.status(400).json({
+    const alreadyCompleted = existingProgress?.completed === true;
+    const isFirstCompletion = isCompleted && !alreadyCompleted;
+
+    const attemptStars = computeStars(
+      finalCorrectAnswers,
+      finalTotalQuestions,
+      isCompleted,
+    );
+
+    const attemptXpEarned = computeAttemptXP({
+      rewardXP: lessonRow.reward_xp ?? 0,
+      pointsScore,
+      totalQuestions: finalTotalQuestions,
+      completed: isCompleted,
+      isFirstCompletion,
+    });
+
+    // 1. Lưu 1 bản ghi lịch sử mới vào lesson_attempts
+    let attemptId = null;
+    const { data: attemptData, error: attemptErr } = await supabase
+      .from('lesson_attempts')
+      .insert({
+        user_id: userId,
+        lesson_id: lessonId,
+        score: Math.max(0, finalScore),
+        total: Math.max(0, finalTotalQuestions),
+        xp_earned: attemptXpEarned,
+        stars: attemptStars,
+        answers: gradedAnswers,
+        created_at: now,
+      })
+      .select('id')
+      .single();
+
+    if (attemptErr) {
+      console.error('Insert lesson_attempts error:', attemptErr);
+      return res.status(500).json({
         success: false,
-        error:
-          'correctAnswers không hợp lệ',
+        error: attemptErr.message,
       });
     }
+    attemptId = attemptData?.id || null;
 
-    if (
-      correctAnswers >
-      totalQuestions
-    ) {
-      return res.status(400).json({
-        success: false,
-        error:
-          'Số câu đúng không thể lớn hơn tổng số câu',
-      });
-    }
-
-    if (score < 0) {
-      return res.status(400).json({
-        success: false,
-        error:
-          'score không hợp lệ',
-      });
-    }
-
-    if (xpEarned < 0) {
-      return res.status(400).json({
-        success: false,
-        error:
-          'xpEarned không hợp lệ',
-      });
-    }
-
-    // ==================================================
-    // NORMALIZE COMPLETED
-    // ==================================================
-
-    const isCompleted =
-      completed === true;
-
-    const now =
-      new Date().toISOString();
-
-    // ==================================================
-    // PREPARE DATABASE DATA
-    //
-    // Database vẫn dùng snake_case
-    // ==================================================
+    // 2. Upsert user_progress: giữ điểm/sao cao nhất, cộng dồn XP tích lũy
+    const nextBestScore = Math.max(existingProgress?.score ?? 0, finalScore);
+    const nextBestCorrect = Math.max(
+      existingProgress?.correct_answers ?? 0,
+      finalCorrectAnswers,
+    );
+    const nextBestStars = Math.max(existingProgress?.stars ?? 0, attemptStars);
+    const nextTotalXp = (existingProgress?.xp_earned ?? 0) + attemptXpEarned;
+    const nextCompleted = alreadyCompleted || isCompleted;
+    const nextCompletedAt =
+      existingProgress?.completed_at || (isCompleted ? now : null);
 
     const progressData = {
       user_id: userId,
-
       lesson_id: lessonId,
-
-      score,
-
-      total_questions:
-        totalQuestions,
-
-      correct_answers:
-        correctAnswers,
-
-      xp_earned:
-        xpEarned,
-
-      completed:
-        isCompleted,
-
-      completed_at:
-        isCompleted
-          ? now
-          : null,
-
-      updated_at:
-        now,
+      score: nextBestScore,
+      total_questions: finalTotalQuestions || existingProgress?.total_questions || 0,
+      correct_answers: nextBestCorrect,
+      xp_earned: nextTotalXp,
+      stars: nextBestStars,
+      completed: nextCompleted,
+      completed_at: nextCompletedAt,
+      updated_at: now,
     };
 
-    // ==================================================
-    // UPSERT
-    // ==================================================
-
-    const {
-      data,
-      error,
-    } = await supabase
+    const { data, error } = await supabase
       .from('user_progress')
-      .upsert(
-        progressData,
-        {
-          onConflict:
-            'user_id,lesson_id',
-        }
-      )
+      .upsert(progressData, { onConflict: 'user_id,lesson_id' })
       .select(`
         id,
         lesson_id,
@@ -309,6 +274,7 @@ exports.saveProgress = async (req, res) => {
         total_questions,
         correct_answers,
         xp_earned,
+        stars,
         completed,
         completed_at,
         created_at,
@@ -317,72 +283,42 @@ exports.saveProgress = async (req, res) => {
       .single();
 
     if (error) {
-      console.error(
-        'Save progress error:',
-        error
-      );
-
+      console.error('Save progress error:', error);
       return res.status(500).json({
         success: false,
         error: error.message,
       });
     }
 
-    // ==================================================
-    // FORMAT RESPONSE
-    //
-    // Backend response cũng camelCase
-    // để frontend dùng trực tiếp.
-    // ==================================================
+    // 3. Kiểm tra & trao huy hiệu mới (idempotent)
+    const newAchievements = await checkAndUnlockAchievements(userId);
 
     const formattedData = {
-      id:
-        data.id,
-
-      lessonId:
-        data.lesson_id,
-
-      score:
-        data.score,
-
-      totalQuestions:
-        data.total_questions ?? 0,
-
-      correctAnswers:
-        data.correct_answers ?? 0,
-
-      xpEarned:
-        data.xp_earned ?? 0,
-
-      completed:
-        data.completed === true,
-
-      completedAt:
-        data.completed_at,
-
-      createdAt:
-        data.created_at,
-
-      updatedAt:
-        data.updated_at,
+      id: data.id,
+      lessonId: data.lesson_id,
+      score: data.score,
+      totalQuestions: data.total_questions ?? 0,
+      correctAnswers: data.correct_answers ?? 0,
+      xpEarned: data.xp_earned ?? 0,
+      stars: data.stars ?? 0,
+      completed: data.completed === true,
+      completedAt: data.completed_at,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+      attemptId,
+      attemptStars,
+      attemptXpEarned,
+      isFirstCompletion,
+      newAchievements,
     };
 
     return res.status(200).json({
       success: true,
-
-      message:
-        'Lưu tiến độ thành công',
-
-      data:
-        formattedData,
+      message: 'Lưu tiến độ thành công',
+      data: formattedData,
     });
-
   } catch (error) {
-    console.error(
-      'Save progress server error:',
-      error
-    );
-
+    console.error('Save progress server error:', error);
     return res.status(500).json({
       success: false,
       error: 'Lỗi server',
@@ -390,3 +326,191 @@ exports.saveProgress = async (req, res) => {
   }
 };
 
+// ======================================================
+// LẤY LỊCH SỬ CÁC LẦN LÀM BÀI (lesson_attempts)
+// ======================================================
+exports.getMyAttempts = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { lessonId, limit } = req.query;
+
+    let query = supabase
+      .from('lesson_attempts')
+      .select(`
+        id,
+        lesson_id,
+        score,
+        total,
+        xp_earned,
+        stars,
+        answers,
+        created_at,
+        lessons (
+          id,
+          title,
+          subject_id,
+          grade,
+          reward_xp,
+          badge
+        )
+      `)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (lessonId) {
+      query = query.eq('lesson_id', String(lessonId));
+    }
+
+    const maxRows = Math.min(100, Math.max(1, Number(limit) || 50));
+    query = query.limit(maxRows);
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error('Get attempts error:', error);
+      return res.status(500).json({
+        success: false,
+        error: error.message,
+      });
+    }
+
+    const formatted = (data || []).map((row) => ({
+      id: row.id,
+      lessonId: row.lesson_id,
+      score: row.score ?? 0,
+      total: row.total ?? 0,
+      xpEarned: row.xp_earned ?? 0,
+      stars: row.stars ?? 0,
+      answers: Array.isArray(row.answers) ? row.answers : [],
+      createdAt: row.created_at,
+      lesson: row.lessons
+        ? {
+            id: row.lessons.id,
+            title: row.lessons.title,
+            subjectId: row.lessons.subject_id,
+            grade: row.lessons.grade,
+            rewardXP: row.lessons.reward_xp ?? 0,
+            badge: row.lessons.badge,
+          }
+        : null,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      data: formatted,
+    });
+  } catch (error) {
+    console.error('Get attempts server error:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Lỗi server',
+    });
+  }
+};
+
+// ======================================================
+// GAMIFICATION SUMMARY (Streak UTC+7, Level, Mục tiêu hằng ngày)
+// ======================================================
+exports.getProgressSummary = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const [{ data: progressRows, error: progErr }, { data: attemptRows, error: attErr }] =
+      await Promise.all([
+        supabase
+          .from('user_progress')
+          .select('xp_earned, correct_answers, completed')
+          .eq('user_id', userId),
+        supabase
+          .from('lesson_attempts')
+          .select('created_at')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false }),
+      ]);
+
+    if (progErr || attErr) {
+      return res.status(500).json({
+        success: false,
+        error: (progErr || attErr).message,
+      });
+    }
+
+    const totalXP = (progressRows || []).reduce(
+      (sum, row) => sum + (row.xp_earned || 0),
+      0,
+    );
+    const completedLessons = (progressRows || []).filter(
+      (row) => row.completed === true,
+    ).length;
+    const totalCorrect = (progressRows || []).reduce(
+      (sum, row) => sum + (row.correct_answers || 0),
+      0,
+    );
+
+    const todayKey = getVietnamTodayKey();
+    const dateKeySet = new Set();
+    let dailyCompleted = 0;
+
+    for (const att of attemptRows || []) {
+      const key = toVietnamDateKey(att.created_at);
+      if (!key) continue;
+      dateKeySet.add(key);
+      if (key === todayKey) {
+        dailyCompleted += 1;
+      }
+    }
+
+    const { streakDays, studiedToday } = computeStreakDays(dateKeySet, todayKey);
+    const levelInfo = computeLevelFromXP(totalXP);
+
+    const dailyTarget = DAILY_GOAL_DEFAULT;
+    const dailyPercent = Math.min(
+      100,
+      Math.round((dailyCompleted / dailyTarget) * 100),
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        totalXP,
+        completedLessons,
+        totalCorrect,
+        streakDays,
+        studiedToday,
+        todayDateVN: todayKey,
+        dailyGoal: {
+          target: dailyTarget,
+          completed: dailyCompleted,
+          percent: dailyPercent,
+          reached: dailyCompleted >= dailyTarget,
+        },
+        level: levelInfo,
+      },
+    });
+  } catch (error) {
+    console.error('Get progress summary error:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Lỗi server',
+    });
+  }
+};
+
+// ======================================================
+// DANH SÁCH HUY HIỆU (ACHIEVEMENTS) CỦA NGƯỜI DÙNG
+// ======================================================
+exports.getMyAchievements = async (req, res) => {
+  try {
+    const achievements = await getUserAchievements(req.user.id);
+    return res.status(200).json({
+      success: true,
+      data: achievements,
+    });
+  } catch (error) {
+    console.error('Get my achievements error:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Không thể tải danh sách huy hiệu',
+    });
+  }
+};

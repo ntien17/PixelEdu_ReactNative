@@ -1,4 +1,5 @@
 const supabase = require("../config/supabase");
+const { UNLOCK_PASS_PERCENT } = require("../constants/gamification");
 const {
   LEARNING_SECTIONS,
   SUBJECTS,
@@ -20,10 +21,24 @@ const extractLessonOrder = (title) => {
 };
 
 const formatLesson = (row) => {
-  const contentObj =
+  const rawContent =
     row.content && typeof row.content === "object" && !Array.isArray(row.content)
       ? row.content
       : null;
+
+  const contentObj = rawContent
+    ? {
+        ...rawContent,
+        questions: Array.isArray(rawContent.questions)
+          ? rawContent.questions.map((q, idx) => ({
+              ...q,
+              id: q?.id ?? idx + 1,
+              type: q?.type || "multiple_choice",
+              ...(q?.explanation !== undefined ? { explanation: q.explanation } : {}),
+            }))
+          : [],
+      }
+    : null;
 
   return {
     id: row.id,
@@ -39,6 +54,115 @@ const formatLesson = (row) => {
     content: contentObj,
     createdAt: row.created_at,
   };
+};
+
+const sortLessonsList = (lessons) => {
+  return [...lessons].sort((a, b) => {
+    const orderDiff = extractLessonOrder(a.title) - extractLessonOrder(b.title);
+    if (orderDiff !== 0) return orderDiff;
+    return Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0);
+  });
+};
+
+const isLessonPassed = (progressRow) => {
+  if (!progressRow || progressRow.completed !== true) return false;
+  const total = Number(progressRow.total_questions) || 0;
+  if (total <= 0) return true;
+  const correct = Number(progressRow.correct_answers) || 0;
+  return (correct / total) * 100 >= UNLOCK_PASS_PERCENT;
+};
+
+const attachUserUnlockStatus = async (lessons, userId) => {
+  if (!userId || !Array.isArray(lessons) || lessons.length === 0) {
+    return (lessons || []).map((lesson) => ({
+      ...lesson,
+      isUnlocked: lesson.unlocked !== false,
+      lockReason: lesson.unlocked === false ? "Bài học hiện đang tạm khóa." : null,
+    }));
+  }
+
+  const { data: progressRows } = await supabase
+    .from("user_progress")
+    .select("lesson_id, completed, correct_answers, total_questions")
+    .eq("user_id", userId);
+
+  const progressMap = new Map(
+    (progressRows || []).map((row) => [row.lesson_id, row]),
+  );
+
+  // Nhóm bài học đang hiển thị theo (grade, subjectId, section) giữ đúng thứ tự đã sort
+  const bySectionKey = new Map();
+  const bySubjectKey = new Map();
+
+  for (const lesson of lessons) {
+    if (lesson.unlocked === false) continue;
+    const subKey = `${lesson.grade}::${lesson.subjectId}`;
+    const secKey = `${subKey}::${lesson.section}`;
+    if (!bySubjectKey.has(subKey)) bySubjectKey.set(subKey, []);
+    bySubjectKey.get(subKey).push(lesson);
+
+    if (!bySectionKey.has(secKey)) bySectionKey.set(secKey, []);
+    bySectionKey.get(secKey).push(lesson);
+  }
+
+  return lessons.map((lesson) => {
+    if (lesson.unlocked === false) {
+      return {
+        ...lesson,
+        isUnlocked: false,
+        lockReason: "Bài học hiện đang tạm khóa.",
+      };
+    }
+
+    const subKey = `${lesson.grade}::${lesson.subjectId}`;
+    const secKey = `${subKey}::${lesson.section}`;
+
+    // Mục Ôn tập nâng cao mở khi đã hoàn thành (>=60%) các bài ở mục cơ bản
+    if (lesson.section === "advanced_review") {
+      const subjectLessons = bySubjectKey.get(subKey) || [];
+      const basicLessons = subjectLessons.filter(
+        (l) => l.section === "new_lesson" || l.section === "basic_review",
+      );
+      const pendingBasic = basicLessons.find(
+        (l) => !isLessonPassed(progressMap.get(l.id)),
+      );
+      if (pendingBasic) {
+        return {
+          ...lesson,
+          isUnlocked: false,
+          lockReason:
+            "Hoàn thành các bài ở mục Học bài mới & Ôn tập cơ bản để mở khóa Ôn tập nâng cao.",
+        };
+      }
+    }
+
+    const group = bySectionKey.get(secKey) || [];
+    const indexInGroup = group.findIndex((l) => l.id === lesson.id);
+
+    // Bài đầu tiên của mỗi mục luôn mở
+    if (indexInGroup <= 0) {
+      return {
+        ...lesson,
+        isUnlocked: true,
+        lockReason: null,
+      };
+    }
+
+    const prevLesson = group[indexInGroup - 1];
+    if (isLessonPassed(progressMap.get(prevLesson.id))) {
+      return {
+        ...lesson,
+        isUnlocked: true,
+        lockReason: null,
+      };
+    }
+
+    return {
+      ...lesson,
+      isUnlocked: false,
+      lockReason: `Đạt từ ${UNLOCK_PASS_PERCENT}% trở lên ở bài "${prevLesson.title}" để mở khóa.`,
+    };
+  });
 };
 
 // ==========================================
@@ -109,13 +233,8 @@ exports.getAllLessons = async (req, res) => {
       });
     }
 
-    let lessons = (data || []).map(formatLesson);
-
-    lessons.sort((a, b) => {
-      const orderDiff = extractLessonOrder(a.title) - extractLessonOrder(b.title);
-      if (orderDiff !== 0) return orderDiff;
-      return Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0);
-    });
+    let lessons = sortLessonsList((data || []).map(formatLesson));
+    lessons = await attachUserUnlockStatus(lessons, req.user?.id);
 
     if (section) {
       const targetSection = normalizeSectionId(section);
@@ -158,9 +277,26 @@ exports.getLessonById = async (req, res) => {
       });
     }
 
+    const formatted = formatLesson(data);
+
+    // Lấy các bài cùng lớp & môn để tính chính xác isUnlocked theo tiến độ user
+    const { data: siblingRows } = await supabase
+      .from("lessons")
+      .select("id, title, subject_id, grade, unlocked, created_at, content")
+      .eq("grade", data.grade)
+      .eq("subject_id", data.subject_id);
+
+    const sortedSiblings = sortLessonsList((siblingRows || []).map(formatLesson));
+    const withUnlock = await attachUserUnlockStatus(sortedSiblings, req.user?.id);
+    const enriched = withUnlock.find((item) => item.id === formatted.id) || {
+      ...formatted,
+      isUnlocked: formatted.unlocked !== false,
+      lockReason: formatted.unlocked === false ? "Bài học hiện đang tạm khóa." : null,
+    };
+
     return res.status(200).json({
       success: true,
-      data: formatLesson(data),
+      data: enriched,
     });
   } catch (error) {
     console.error(error);
@@ -482,6 +618,65 @@ exports.deleteLesson = async (req, res) => {
     return res.status(500).json({
       success: false,
       error: "Không thể xóa bài học",
+    });
+  }
+};
+
+// ==========================================
+// POST /api/admin/lessons/:id/duplicate
+// Nhân bản bài học
+// ==========================================
+
+exports.duplicateLesson = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const { data: original, error: fetchError } = await supabase
+      .from("lessons")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (fetchError || !original) {
+      return res.status(404).json({
+        success: false,
+        error: "Không tìm thấy bài học gốc để nhân bản",
+      });
+    }
+
+    const { data: created, error: insertError } = await supabase
+      .from("lessons")
+      .insert({
+        title: `${original.title} (Bản sao)`,
+        subject_id: original.subject_id,
+        grade: original.grade,
+        reward_xp: original.reward_xp,
+        stars: 0,
+        unlocked: false,
+        badge: original.badge,
+        description: original.description,
+        content: original.content,
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      return res.status(500).json({
+        success: false,
+        error: insertError.message,
+      });
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: "Nhân bản bài học thành công",
+      data: formatLesson(created),
+    });
+  } catch (error) {
+    console.error("Duplicate lesson error:", error);
+    return res.status(500).json({
+      success: false,
+      error: "Không thể nhân bản bài học",
     });
   }
 };
