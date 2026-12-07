@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GradeCard from '../../components/curriculum/GradeCard';
 import LeaderboardModal from '../../components/leaderboard/LeaderboardModal';
+import GamificationCard from '../../components/ui/GamificationCard';
 import { evaluatePixelBadges } from '../../constants/badges';
 import { GRADES, type GradeConfig, type GradeName } from '../../constants/curriculum';
 import {
@@ -30,7 +31,12 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { getLessons, type Lesson } from '../../services/lessonService';
 import { getMyGameScores } from '../../services/gameService';
-import { getMyProgress, type UserProgress } from '../../services/progressService';
+import {
+  getMyProgress,
+  getProgressSummary,
+  type ProgressSummary,
+  type UserProgress,
+} from '../../services/progressService';
 
 export default function HomeScreen() {
   const { session, logout } = useAuth();
@@ -38,6 +44,7 @@ export default function HomeScreen() {
 
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [progress, setProgress] = useState<UserProgress[]>([]);
+  const [summary, setSummary] = useState<ProgressSummary | null>(null);
   const [gamePoints, setGamePoints] = useState(0);
   const [leaderboardVisible, setLeaderboardVisible] = useState(false);
   const [selectedGrade, setSelectedGrade] = useState<GradeName>(
@@ -50,14 +57,16 @@ export default function HomeScreen() {
   const loadData = useCallback(async () => {
     try {
       setError('');
-      const [lessonsData, progressData, gameScoreData] = await Promise.all([
+      const [lessonsData, progressData, gameScoreData, summaryData] = await Promise.all([
         getLessons(),
         getMyProgress().catch(() => [] as UserProgress[]),
         getMyGameScores().catch(() => ({ scores: [], totalBestScore: 0 })),
+        getProgressSummary().catch(() => null),
       ]);
       setLessons(lessonsData);
       setProgress(progressData);
       setGamePoints(gameScoreData.totalBestScore || 0);
+      setSummary(summaryData);
     } catch (err: any) {
       console.error('HomeScreen loadData error:', err);
       setError(err?.message || 'Không thể tải dữ liệu học tập.');
@@ -167,6 +176,8 @@ export default function HomeScreen() {
             </View>
             <Text style={styles.mascot}>🎓</Text>
           </View>
+
+          <GamificationCard summary={summary} />
 
           {/* PIXEL GAMES SHORTCUT */}
           <Pressable

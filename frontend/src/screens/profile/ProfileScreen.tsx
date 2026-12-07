@@ -14,6 +14,7 @@ import AvatarPickerModal from '../../components/profile/AvatarPickerModal';
 import BadgesModal from '../../components/profile/BadgesModal';
 import EditNameModal from '../../components/profile/EditNameModal';
 import GradePickerModal from '../../components/profile/GradePickerModal';
+import GamificationCard from '../../components/ui/GamificationCard';
 import { evaluatePixelBadges } from '../../constants/badges';
 import { getGradeConfig, type GradeName } from '../../constants/curriculum';
 import { ACCENT_THEMES, COLORS, SHADOWS } from '../../constants/theme';
@@ -23,7 +24,14 @@ import {
   updateProfile,
   type UserProfile,
 } from '../../services/authService';
-import { getMyProgress, type UserProgress } from '../../services/progressService';
+import {
+  getMyAchievements,
+  getMyProgress,
+  getProgressSummary,
+  type Achievement,
+  type ProgressSummary,
+  type UserProgress,
+} from '../../services/progressService';
 import { styles } from './ProfileScreen.styles';
 
 type ActiveModal = 'avatar' | 'name' | 'grade' | 'badges' | null;
@@ -40,6 +48,8 @@ export default function ProfileScreen() {
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [progress, setProgress] = useState<UserProgress[]>([]);
+  const [summary, setSummary] = useState<ProgressSummary | null>(null);
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -54,15 +64,19 @@ export default function ProfileScreen() {
   const loadProfileData = useCallback(async () => {
     try {
       setError('');
-      const [profileData, progressData] = await Promise.all([
+      const [profileData, progressData, summaryData, achievementsData] = await Promise.all([
         getProfile().catch(() => null),
         getMyProgress().catch(() => [] as UserProgress[]),
+        getProgressSummary().catch(() => null),
+        getMyAchievements().catch(() => [] as Achievement[]),
       ]);
 
       if (profileData) {
         setProfile(profileData);
       }
       setProgress(progressData);
+      setSummary(summaryData);
+      setAchievements(achievementsData);
     } catch (err: any) {
       setError(err?.message || 'Không thể tải thông tin hồ sơ.');
     } finally {
@@ -266,6 +280,9 @@ export default function ProfileScreen() {
             </View>
           </View>
 
+          {/* GAMIFICATION SUMMARY */}
+          <GamificationCard summary={summary} compact />
+
           {/* LEARNING SHORTCUTS */}
           <View style={styles.menuGroup}>
             <MenuRow
@@ -393,6 +410,7 @@ export default function ProfileScreen() {
         visible={activeModal === 'badges'}
         pixelBadges={stats.pixelBadges}
         lessonBadges={stats.badges}
+        dbAchievements={achievements}
         onClose={() => setActiveModal(null)}
       />
     </SafeAreaView>

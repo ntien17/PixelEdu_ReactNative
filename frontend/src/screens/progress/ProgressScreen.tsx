@@ -18,8 +18,10 @@ import {
 } from 'expo-router';
 
 import {
+  getMyAttempts,
   getMyProgress,
-  UserProgress,
+  type LessonAttempt,
+  type UserProgress,
 } from '../../services/progressService';
 
 import PixelBadgeBoard from '../../components/badges/PixelBadgeBoard';
@@ -29,6 +31,8 @@ import { styles } from './ProgressScreen.styles';
 export default function ProgressScreen() {
   const [progress, setProgress] =
     useState<UserProgress[]>([]);
+  const [attempts, setAttempts] =
+    useState<LessonAttempt[]>([]);
 
   const [loading, setLoading] =
     useState(true);
@@ -43,10 +47,13 @@ export default function ProgressScreen() {
     try {
       setError('');
 
-      const data =
-        await getMyProgress();
+      const [data, attemptsData] = await Promise.all([
+        getMyProgress(),
+        getMyAttempts().catch(() => [] as LessonAttempt[]),
+      ]);
 
       setProgress(data);
+      setAttempts(attemptsData);
     } catch (error: any) {
       console.error(
         'Load progress error:',
@@ -573,6 +580,51 @@ export default function ProgressScreen() {
 
               )}
 
+            </View>
+
+            {/* ATTEMPT HISTORY */}
+            <View style={styles.lessonSection}>
+              <Text style={styles.sectionTitle}>
+                🕒 Lịch sử làm bài gần đây ({attempts.length})
+              </Text>
+
+              {attempts.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Text style={styles.emptyText}>
+                    Chưa có lượt làm bài nào được ghi nhận.
+                  </Text>
+                </View>
+              ) : (
+                attempts.slice(0, 15).map((att) => {
+                  const pct =
+                    att.total > 0
+                      ? Math.round((att.score / att.total) * 100)
+                      : 0;
+                  const starsText =
+                    att.stars > 0
+                      ? '⭐'.repeat(att.stars) + '☆'.repeat(3 - att.stars)
+                      : '';
+                  return (
+                    <View key={att.id} style={styles.attemptCard}>
+                      <View style={styles.attemptTop}>
+                        <Text style={styles.attemptTitle} numberOfLines={1}>
+                          {att.lesson?.title || 'Bài học'}
+                        </Text>
+                        <Text style={styles.attemptStars}>{starsText}</Text>
+                      </View>
+                      <View style={styles.attemptMetaRow}>
+                        <Text style={styles.attemptMeta}>
+                          Điểm: {Number(att.score.toFixed(2))}/{att.total} ({pct}%)
+                        </Text>
+                        <Text style={styles.xpText}>+{att.xpEarned} XP</Text>
+                      </View>
+                      <Text style={styles.completedAtText}>
+                        {new Date(att.createdAt).toLocaleString('vi-VN')}
+                      </Text>
+                    </View>
+                  );
+                })
+              )}
             </View>
 
           </>
