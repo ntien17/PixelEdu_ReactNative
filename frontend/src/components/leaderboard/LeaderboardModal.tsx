@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GAME_DEFINITIONS, type GameModeId } from '../../constants/games';
 import {
   ACCENT_THEMES,
   BORDER_RADIUS,
@@ -32,6 +33,7 @@ export type LeaderboardTab = 'lessons' | 'games';
 interface LeaderboardModalProps {
   visible: boolean;
   initialTab?: LeaderboardTab;
+  initialGameId?: GameModeId | 'all';
   onClose: () => void;
 }
 
@@ -40,9 +42,11 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 export default function LeaderboardModal({
   visible,
   initialTab = 'lessons',
+  initialGameId = 'all',
   onClose,
 }: LeaderboardModalProps) {
   const [activeTab, setActiveTab] = useState<LeaderboardTab>(initialTab);
+  const [selectedGameId, setSelectedGameId] = useState<GameModeId | 'all'>(initialGameId);
   const [lessonsBoard, setLessonsBoard] = useState<LeaderboardData | null>(null);
   const [gamesBoard, setGamesBoard] = useState<LeaderboardData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -51,16 +55,17 @@ export default function LeaderboardModal({
   useEffect(() => {
     if (visible) {
       setActiveTab(initialTab);
+      setSelectedGameId(initialGameId);
     }
-  }, [visible, initialTab]);
+  }, [visible, initialTab, initialGameId]);
 
-  const loadBoards = useCallback(async () => {
+  const loadBoards = useCallback(async (gameFilter: GameModeId | 'all') => {
     setLoading(true);
     setError('');
     try {
       const [lessonsData, gamesData] = await Promise.all([
         getLessonsLeaderboard(),
-        getGamesLeaderboard(),
+        getGamesLeaderboard(gameFilter === 'all' ? undefined : gameFilter),
       ]);
       setLessonsBoard(lessonsData);
       setGamesBoard(gamesData);
@@ -73,9 +78,14 @@ export default function LeaderboardModal({
 
   useEffect(() => {
     if (visible) {
-      void loadBoards();
+      void loadBoards(selectedGameId);
     }
-  }, [visible, loadBoards]);
+  }, [visible, selectedGameId, loadBoards]);
+
+  const selectedGameMeta =
+    selectedGameId === 'all'
+      ? null
+      : GAME_DEFINITIONS.find((g) => g.id === selectedGameId) || null;
 
   const currentBoard = activeTab === 'lessons' ? lessonsBoard : gamesBoard;
   const unitLabel = activeTab === 'lessons' ? 'XP' : 'điểm';
@@ -94,9 +104,17 @@ export default function LeaderboardModal({
           </Pressable>
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>🏆 Bảng Xếp Hạng</Text>
-            <Text style={styles.headerSub}>Tách riêng Bài học & Trò chơi</Text>
+            <Text style={styles.headerSub}>
+              {activeTab === 'games' && selectedGameMeta
+                ? `BXH riêng: ${selectedGameMeta.icon} ${selectedGameMeta.title}`
+                : 'Tách riêng Bài học & Trò chơi'}
+            </Text>
           </View>
-          <Pressable onPress={() => void loadBoards()} style={styles.refreshBtn} accessibilityRole="button">
+          <Pressable
+            onPress={() => void loadBoards(selectedGameId)}
+            style={styles.refreshBtn}
+            accessibilityRole="button"
+          >
             <Text style={styles.refreshText}>↻</Text>
           </Pressable>
         </View>
@@ -121,6 +139,55 @@ export default function LeaderboardModal({
           </Pressable>
         </View>
 
+        {/* GAME FILTER PILLS (ONLY ON GAMES TAB) */}
+        {activeTab === 'games' ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.gameFilterScroll}
+            contentContainerStyle={styles.gameFilterContent}
+          >
+            <Pressable
+              onPress={() => setSelectedGameId('all')}
+              style={[
+                styles.gameFilterPill,
+                selectedGameId === 'all' && styles.gameFilterPillActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.gameFilterText,
+                  selectedGameId === 'all' && styles.gameFilterTextActive,
+                ]}
+              >
+                🏆 Tất cả
+              </Text>
+            </Pressable>
+            {GAME_DEFINITIONS.map((g) => {
+              const active = selectedGameId === g.id;
+              return (
+                <Pressable
+                  key={g.id}
+                  onPress={() => setSelectedGameId(g.id)}
+                  style={[
+                    styles.gameFilterPill,
+                    active && styles.gameFilterPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.gameFilterText,
+                      active && styles.gameFilterTextActive,
+                    ]}
+                  >
+                    {g.icon} {g.title}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
         {loading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={COLORS.primary} />
@@ -130,7 +197,7 @@ export default function LeaderboardModal({
           <View style={styles.centerBox}>
             <Text style={styles.emptyEmoji}>😿</Text>
             <Text style={styles.errorText}>{error}</Text>
-            <Pressable style={styles.retryBtn} onPress={() => void loadBoards()}>
+            <Pressable style={styles.retryBtn} onPress={() => void loadBoards(selectedGameId)}>
               <Text style={styles.retryText}>Thử lại</Text>
             </Pressable>
           </View>
@@ -472,5 +539,34 @@ const styles = StyleSheet.create({
   scoreUnit: {
     ...TYPOGRAPHY.caption,
     color: COLORS.textSecondary,
+  },
+  gameFilterScroll: {
+    flexGrow: 0,
+    marginBottom: SPACING.xs,
+  },
+  gameFilterContent: {
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.xs,
+    paddingBottom: SPACING.xs,
+  },
+  gameFilterPill: {
+    borderRadius: BORDER_RADIUS.pill,
+    borderWidth: BORDERS.thin,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+  },
+  gameFilterPillActive: {
+    backgroundColor: ACCENT_THEMES.purple.solid,
+    borderColor: ACCENT_THEMES.purple.border,
+  },
+  gameFilterText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
+    fontWeight: '700',
+  },
+  gameFilterTextActive: {
+    color: COLORS.white,
   },
 });

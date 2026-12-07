@@ -28,6 +28,7 @@ import {
 import {
   getGamesForFilter,
   type GameDefinition,
+  type GameModeId,
 } from '../../constants/games';
 import {
   ACCENT_THEMES,
@@ -53,6 +54,7 @@ export default function GamesScreen() {
   const [selectedSubject, setSelectedSubject] = useState<SubjectId | 'all'>('all');
   const [activeGame, setActiveGame] = useState<GameDefinition | null>(null);
   const [leaderboardVisible, setLeaderboardVisible] = useState(false);
+  const [leaderboardGameId, setLeaderboardGameId] = useState<GameModeId | 'all'>('all');
   const [bestScores, setBestScores] = useState<Record<string, number>>({});
 
   const userId = session?.user?.id || 'guest';
@@ -161,7 +163,10 @@ export default function GamesScreen() {
                 <Text style={styles.pointsText}>🎮 {totalBestPoints} điểm</Text>
               </View>
               <Pressable
-                onPress={() => setLeaderboardVisible(true)}
+                onPress={() => {
+                  setLeaderboardGameId('all');
+                  setLeaderboardVisible(true);
+                }}
                 accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.pointsPill,
@@ -312,10 +317,28 @@ export default function GamesScreen() {
                     {best > 0 ? `🏅 Kỷ lục: ${best} điểm` : `${selectedGrade} • ${subjectLabel}`}
                   </Text>
 
-                  <View style={[styles.playBtn, { backgroundColor: accent.solid }]}>
-                    <Text style={[styles.playBtnText, { color: accent.onSolid }]}>
-                      Chơi ngay →
-                    </Text>
+                  <View style={styles.cardActionsRow}>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        setLeaderboardGameId(game.id);
+                        setLeaderboardVisible(true);
+                      }}
+                      accessibilityRole="button"
+                      style={[
+                        styles.rankMiniBtn,
+                        { borderColor: accent.border, backgroundColor: COLORS.surface },
+                      ]}
+                    >
+                      <Text style={[styles.rankMiniBtnText, { color: accent.text }]}>
+                        🏆 BXH
+                      </Text>
+                    </Pressable>
+                    <View style={[styles.playBtn, { backgroundColor: accent.solid, flex: 1 }]}>
+                      <Text style={[styles.playBtnText, { color: accent.onSolid }]}>
+                        Chơi ngay →
+                      </Text>
+                    </View>
                   </View>
                 </Pressable>
               );
@@ -337,6 +360,7 @@ export default function GamesScreen() {
       <LeaderboardModal
         visible={leaderboardVisible}
         initialTab="games"
+        initialGameId={leaderboardGameId}
         onClose={() => setLeaderboardVisible(false)}
       />
     </SafeAreaView>
@@ -482,6 +506,23 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontWeight: '600',
     marginBottom: SPACING.xs,
+  },
+  cardActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
+  rankMiniBtn: {
+    minHeight: TOUCH_TARGETS.minimum,
+    borderRadius: BORDER_RADIUS.pill,
+    borderWidth: BORDERS.thin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.sm,
+  },
+  rankMiniBtnText: {
+    ...TYPOGRAPHY.caption,
+    fontWeight: '800',
   },
   playBtn: {
     minHeight: TOUCH_TARGETS.minimum,

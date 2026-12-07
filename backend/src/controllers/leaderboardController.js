@@ -1,4 +1,5 @@
 const supabase = require("../config/supabase");
+const { VALID_GAME_IDS } = require("../constants/gamification");
 
 const TOP_LIMIT = 20;
 const USER_CACHE_TTL_MS = 5 * 60 * 1000; // Cache thông tin hiển thị học sinh trong 5 phút
@@ -128,14 +129,33 @@ exports.getLessonsLeaderboard = async (req, res) => {
 };
 
 /**
- * GET /api/leaderboard/games
+ * GET /api/leaderboard/games?gameId=...
  * Bảng xếp hạng điểm Trò chơi (tách biệt với Bài học).
+ * Hỗ trợ lọc theo từng trò chơi (gameId) hoặc tổng hợp tất cả trò chơi.
  */
 exports.getGamesLeaderboard = async (req, res) => {
   try {
     const currentUserId = req.user.id;
+    const rawGameId = typeof req.query.gameId === "string" ? req.query.gameId.trim() : "";
+    const targetGameId = rawGameId && rawGameId !== "all" ? rawGameId : "";
+
+    if (targetGameId && !VALID_GAME_IDS.includes(targetGameId)) {
+      return res.status(400).json({
+        success: false,
+        error: "gameId không hợp lệ",
+      });
+    }
+
+    let query = supabase
+      .from("game_scores")
+      .select("user_id, best_score, plays_count");
+
+    if (targetGameId) {
+      query = query.eq("game_id", targetGameId);
+    }
+
     const [{ data, error }, userMap] = await Promise.all([
-      supabase.from("game_scores").select("user_id, best_score, plays_count"),
+      query,
       getUserDisplayMap(),
     ]);
 
@@ -153,7 +173,10 @@ exports.getGamesLeaderboard = async (req, res) => {
         score: 0,
         secondaryCount: 0,
       };
-      prev.score += row.best_score || 0;
+      const rowBest = row.best_score || 0;
+      prev.score = targetGameId
+        ? Math.max(prev.score, rowBest)
+        : prev.score + rowBest;
       prev.secondaryCount += row.plays_count || 0;
       byUser.set(row.user_id, prev);
     }
@@ -162,7 +185,10 @@ exports.getGamesLeaderboard = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      data: result,
+      data: {
+        ...result,
+        gameId: targetGameId || null,
+      },
     });
   } catch (error) {
     console.error("getGamesLeaderboard error:", error);

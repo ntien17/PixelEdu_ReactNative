@@ -42,9 +42,11 @@ export const getLessonsLeaderboard = async (): Promise<LeaderboardData> => {
   return result.data || { top: [], myRank: null, totalUsers: 0 };
 };
 
-export const getGamesLeaderboard = async (): Promise<LeaderboardData> => {
+export const getGamesLeaderboard = async (gameId?: string): Promise<LeaderboardData> => {
   const headers = await getAuthHeaders();
-  const response = await fetch(`${API_URL}/leaderboard/games`, {
+  const query =
+    gameId && gameId !== 'all' ? `?gameId=${encodeURIComponent(gameId)}` : '';
+  const response = await fetch(`${API_URL}/leaderboard/games${query}`, {
     method: 'GET',
     headers,
   });
