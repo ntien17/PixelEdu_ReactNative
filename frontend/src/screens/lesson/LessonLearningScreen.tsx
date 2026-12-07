@@ -47,6 +47,14 @@ export interface LessonReviewItem {
 export const getReviewStorageKey = (lessonId: string) =>
   `pixeledu_review_${lessonId}`;
 
+function createClientAttemptId(): string {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export default function LessonLearningScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
 
@@ -69,6 +77,7 @@ export default function LessonLearningScreen() {
   const [saving, setSaving] = useState(false);
 
   const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clientAttemptIdRef = useRef<string | null>(null);
 
   const handleBack = () => {
     if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
@@ -202,14 +211,19 @@ export default function LessonLearningScreen() {
 
     const answersPayload: AnswerSubmission[] = questions.map((q, idx) => {
       const solvedAns = nextSolvedMap[idx];
-      const lastWrong = (wrongChoicesMap[idx] || []).slice(-1)[0] || null;
+      const wrongList = wrongChoicesMap[idx] || [];
+      const lastWrong = wrongList.slice(-1)[0] || null;
       return {
         questionId: q.id ?? idx + 1,
         type: q.type || "multiple_choice",
         selectedAnswer: solvedAns !== undefined ? solvedAns : lastWrong,
-        wrongCount: wrongCountsMap[idx] || 0,
+        wrongSelections: wrongList,
       };
     });
+
+    if (!clientAttemptIdRef.current) {
+      clientAttemptIdRef.current = createClientAttemptId();
+    }
 
     setSaving(true);
     try {
@@ -220,17 +234,18 @@ export default function LessonLearningScreen() {
 
       const savedProgress = await saveProgress(
         lesson.id,
-        Math.round(finalPoints),
+        Number(finalPoints.toFixed(2)),
         questions.length,
         finalCorrect,
         xpEarned,
         true,
         answersPayload,
+        clientAttemptIdRef.current,
       );
 
       const percentage =
         questions.length > 0
-          ? Math.round((finalCorrect / questions.length) * 100)
+          ? Math.round((finalPoints / questions.length) * 100)
           : 0;
       const computedStars =
         savedProgress.attemptStars ??

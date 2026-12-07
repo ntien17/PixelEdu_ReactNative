@@ -145,7 +145,7 @@ export default function LessonResultScreen() {
         }
         const pct =
           matched.totalQuestions > 0
-            ? Math.round((matched.correctAnswers / matched.totalQuestions) * 100)
+            ? Math.round((matched.score / matched.totalQuestions) * 100)
             : 0;
         const stars =
           matched.stars ?? (pct >= 85 ? 3 : pct >= 50 ? 2 : 1);

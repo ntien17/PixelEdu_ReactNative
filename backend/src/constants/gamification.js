@@ -21,14 +21,14 @@ const STAR_THRESHOLDS = {
 const GAME_SCORE_CAPS = {
   pixel_runner: 500,
   whack_a_mole: 500,
-  mixed_challenge: 250,
-  match_words: 150,
-  fill_blank: 200,
-  drag_drop_cards: 200,
-  quick_hands: 250,
-  memory_flip: 150,
-  guess_vocab: 200,
-  quiz_battle: 250,
+  mixed_challenge: 160,
+  match_words: 100,
+  fill_blank: 120,
+  drag_drop_cards: 150,
+  quick_hands: 160,
+  memory_flip: 100,
+  guess_vocab: 125,
+  quiz_battle: 160,
 };
 
 const VALID_GAME_IDS = Object.keys(GAME_SCORE_CAPS);
@@ -87,12 +87,12 @@ function shiftDateKey(dateKey, deltaDays) {
 }
 
 /**
- * Tính số sao (0..3) từ số câu đúng và tổng số câu.
+ * Tính số sao (0..3) từ điểm đạt được (pointsScore) và tổng số câu.
  */
-function computeStars(correctAnswers, totalQuestions, completed = true) {
+function computeStars(pointsScore, totalQuestions, completed = true) {
   if (!completed) return 0;
   if (!totalQuestions || totalQuestions <= 0) return 1;
-  const percent = (correctAnswers / totalQuestions) * 100;
+  const percent = (pointsScore / totalQuestions) * 100;
   if (percent >= STAR_THRESHOLDS.THREE) return 3;
   if (percent >= STAR_THRESHOLDS.TWO) return 2;
   return 1;

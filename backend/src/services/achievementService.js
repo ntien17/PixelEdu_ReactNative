@@ -6,12 +6,7 @@ const {
 } = require("../constants/gamification");
 
 function isMissingAchievementTable(error) {
-  return Boolean(
-    error &&
-      (error.code === "42P01" ||
-        error.code === "PGRST205" ||
-        String(error.message || "").includes("achievements")),
-  );
+  return Boolean(error && (error.code === "42P01" || error.code === "PGRST205"));
 }
 
 /**
@@ -45,6 +40,7 @@ async function checkAndUnlockAchievements(userId) {
 
   if (achErr || uaErr) {
     if (isMissingAchievementTable(achErr) || isMissingAchievementTable(uaErr)) {
+      console.warn("Achievement tables missing — run 002_achievements.sql");
       return [];
     }
     console.error("Achievement fetch error:", achErr || uaErr);
@@ -166,8 +162,10 @@ async function getUserAchievements(userId) {
 
   if (achErr || uaErr) {
     if (isMissingAchievementTable(achErr) || isMissingAchievementTable(uaErr)) {
+      console.warn("Achievement tables missing — run 002_achievements.sql");
       return [];
     }
+    console.error("getUserAchievements error:", achErr || uaErr);
     throw achErr || uaErr;
   }
 

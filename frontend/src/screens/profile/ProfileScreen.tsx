@@ -105,9 +105,10 @@ export default function ProfileScreen() {
     const completed = progress.filter((item) => item.completed);
     const totalXP = progress.reduce((sum, item) => sum + (item.xpEarned || 0), 0);
     const totalCorrect = progress.reduce((sum, item) => sum + (item.correctAnswers || 0), 0);
+    const totalScore = progress.reduce((sum, item) => sum + (item.score || 0), 0);
     const totalQuestions = progress.reduce((sum, item) => sum + (item.totalQuestions || 0), 0);
     const accuracy =
-      totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+      totalQuestions > 0 ? Math.round((totalScore / totalQuestions) * 100) : 0;
 
     const badges = completed
       .map((item) => ({

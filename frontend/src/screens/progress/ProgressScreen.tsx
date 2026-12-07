@@ -97,6 +97,12 @@ export default function ProgressScreen() {
     0
   );
 
+  const totalScore = progress.reduce(
+    (total, item) =>
+      total + (item.score || 0),
+    0
+  );
+
   const totalQuestions = progress.reduce(
     (total, item) =>
       total + (item.totalQuestions || 0),
@@ -106,7 +112,7 @@ export default function ProgressScreen() {
   const accuracy =
     totalQuestions > 0
       ? Math.round(
-          (totalCorrect /
+          (totalScore /
             totalQuestions) *
             100
         )

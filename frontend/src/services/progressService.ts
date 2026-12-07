@@ -18,7 +18,7 @@ export interface AnswerSubmission {
   questionId: number | string;
   type?: string;
   selectedAnswer: string | null;
-  wrongCount?: number;
+  wrongSelections?: string[];
 }
 
 export interface Achievement {
@@ -119,7 +119,8 @@ export const saveProgress = async (
   correctAnswers: number,
   xpEarned: number,
   completed: boolean,
-  answers?: AnswerSubmission[]
+  answers?: AnswerSubmission[],
+  clientAttemptId?: string
 ): Promise<UserProgress> => {
   const headers = await getAuthHeaders();
 
@@ -134,6 +135,10 @@ export const saveProgress = async (
 
   if (Array.isArray(answers) && answers.length > 0) {
     body.answers = answers;
+  }
+
+  if (clientAttemptId) {
+    body.clientAttemptId = clientAttemptId;
   }
 
   const response = await fetch(`${API_URL}/progress`, {

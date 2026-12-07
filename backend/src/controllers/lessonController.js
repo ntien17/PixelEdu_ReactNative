@@ -68,8 +68,8 @@ const isLessonPassed = (progressRow) => {
   if (!progressRow || progressRow.completed !== true) return false;
   const total = Number(progressRow.total_questions) || 0;
   if (total <= 0) return true;
-  const correct = Number(progressRow.correct_answers) || 0;
-  return (correct / total) * 100 >= UNLOCK_PASS_PERCENT;
+  const scoreVal = Number(progressRow.score) || 0;
+  return (scoreVal / total) * 100 >= UNLOCK_PASS_PERCENT;
 };
 
 const attachUserUnlockStatus = async (lessons, userId) => {

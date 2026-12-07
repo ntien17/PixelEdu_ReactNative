@@ -1,6 +1,8 @@
 const supabase = require('../config/supabase');
 const {
   DAILY_GOAL_DEFAULT,
+  XP_FIRST_COMPLETION_RATE,
+  XP_REPEAT_COMPLETION_RATE,
   computeAttemptXP,
   computeLevelFromXP,
   computeStars,
@@ -13,6 +15,14 @@ const {
   checkAndUnlockAchievements,
   getUserAchievements,
 } = require('../services/achievementService');
+
+const isMissingRpcError = (error) =>
+  Boolean(
+    error &&
+      (error.code === '42883' ||
+        error.code === 'PGRST202' ||
+        String(error.message || '').includes('save_lesson_progress_atomic')),
+  );
 
 // ======================================================
 // LẤY TIẾN ĐỘ CỦA NGƯỜI DÙNG HIỆN TẠI (điểm cao nhất & tổng XP)
@@ -59,7 +69,7 @@ exports.getMyProgress = async (req, res) => {
     const formattedData = (data || []).map((item) => ({
       id: item.id,
       lessonId: item.lesson_id,
-      score: item.score,
+      score: Number(item.score) || 0,
       totalQuestions: item.total_questions ?? 0,
       correctAnswers: item.correct_answers ?? 0,
       xpEarned: item.xp_earned ?? 0,
@@ -95,7 +105,7 @@ exports.getMyProgress = async (req, res) => {
 };
 
 // ======================================================
-// LƯU / CẬP NHẬT TIẾN ĐỘ (tương thích ngược + lesson_attempts + achievements)
+// LƯU / CẬP NHẬT TIẾN ĐỘ (atomic RPC + clientAttemptId idempotency)
 // ======================================================
 exports.saveProgress = async (req, res) => {
   try {
@@ -107,6 +117,7 @@ exports.saveProgress = async (req, res) => {
       correctAnswers,
       completed,
       answers,
+      clientAttemptId,
     } = req.body || {};
 
     if (!lessonId) {
@@ -115,6 +126,11 @@ exports.saveProgress = async (req, res) => {
         error: 'Thiếu lessonId',
       });
     }
+
+    const cleanClientAttemptId =
+      typeof clientAttemptId === 'string' && clientAttemptId.trim()
+        ? clientAttemptId.trim()
+        : null;
 
     const hasAnswers = Array.isArray(answers) && answers.length > 0;
 
@@ -145,7 +161,6 @@ exports.saveProgress = async (req, res) => {
       }
     }
 
-    // Lấy thông tin bài học từ DB để tính XP & chấm đáp án ở server
     const { data: lessonRow, error: lessonErr } = await supabase
       .from('lessons')
       .select('id, reward_xp, content')
@@ -161,39 +176,111 @@ exports.saveProgress = async (req, res) => {
 
     let finalTotalQuestions = Number(totalQuestions) || 0;
     let finalCorrectAnswers = Number(correctAnswers) || 0;
-    let finalScore = Number(score) || 0;
-    let pointsScore = finalScore;
+    let pointsScore = Number(score) || 0;
     let gradedAnswers = [];
 
     if (hasAnswers) {
       const lessonQuestions = Array.isArray(lessonRow.content?.questions)
         ? lessonRow.content.questions
         : [];
-      if (lessonQuestions.length > 0 && answers.length !== lessonQuestions.length) {
+      const graded = gradeLessonAnswers(lessonQuestions, answers);
+      if (graded.error) {
         return res.status(400).json({
           success: false,
-          error: `Số lượng câu trả lời (${answers.length}) không khớp số câu hỏi của bài học (${lessonQuestions.length})`,
+          error: graded.error,
         });
       }
-      const graded = gradeLessonAnswers(lessonQuestions, answers);
       finalTotalQuestions = graded.totalQuestions;
       finalCorrectAnswers = graded.correctAnswers;
-      finalScore = graded.score;
       pointsScore = graded.pointsScore;
       gradedAnswers = graded.gradedAnswers;
     }
 
     const isCompleted = completed === true;
-    const now = new Date().toISOString();
+    const attemptStars = computeStars(
+      pointsScore,
+      finalTotalQuestions,
+      isCompleted,
+    );
 
-    // Chống gửi trùng (double-tap / retry trong vòng 5 giây cùng user, lesson, score, total)
+    // Ưu tiên gọi Postgres RPC nguyên tử (004_attempt_idempotency_and_rpc.sql)
+    const { data: rpcRows, error: rpcErr } = await supabase.rpc(
+      'save_lesson_progress_atomic',
+      {
+        p_user_id: userId,
+        p_lesson_id: lessonId,
+        p_client_attempt_id: cleanClientAttemptId,
+        p_points_score: pointsScore,
+        p_total_questions: finalTotalQuestions,
+        p_correct_answers: finalCorrectAnswers,
+        p_reward_xp: lessonRow.reward_xp ?? 0,
+        p_completed: isCompleted,
+        p_stars: attemptStars,
+        p_answers: gradedAnswers,
+        p_first_rate: XP_FIRST_COMPLETION_RATE,
+        p_repeat_rate: XP_REPEAT_COMPLETION_RATE,
+      },
+    );
+
+    if (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0) {
+      const row = rpcRows[0];
+      const newAchievements = row.is_duplicate
+        ? []
+        : await checkAndUnlockAchievements(userId);
+
+      return res.status(200).json({
+        success: true,
+        message: row.is_duplicate
+          ? 'Đã ghi nhận kết quả trước đó (bỏ qua gửi trùng)'
+          : 'Lưu tiến độ thành công',
+        data: {
+          id: row.progress_id,
+          lessonId,
+          score: Number(row.score) || 0,
+          totalQuestions: row.total_questions ?? 0,
+          correctAnswers: row.correct_answers ?? 0,
+          xpEarned: row.xp_earned ?? 0,
+          stars: row.stars ?? 0,
+          completed: row.completed === true,
+          completedAt: row.completed_at,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          attemptId: row.attempt_id,
+          attemptStars: row.attempt_stars ?? 0,
+          attemptXpEarned: row.attempt_xp_earned ?? 0,
+          xpGained: row.attempt_xp_earned ?? 0,
+          isFirstCompletion: row.is_first_completion === true,
+          isFirstAttempt: row.is_first_completion === true,
+          duplicate: row.is_duplicate === true,
+          newAchievements,
+        },
+      });
+    }
+
+    if (rpcErr && !isMissingRpcError(rpcErr)) {
+      console.error('Save progress RPC error:', rpcErr);
+      return res.status(500).json({
+        success: false,
+        error: rpcErr.message,
+      });
+    }
+
+    // Fallback khi 004_attempt_idempotency_and_rpc.sql chưa được chạy trên Supabase
+    if (rpcErr && isMissingRpcError(rpcErr)) {
+      console.warn('RPC save_lesson_progress_atomic chưa có — chạy fallback JS (hãy chạy 004_attempt_idempotency_and_rpc.sql).');
+    }
+
+    const now = new Date().toISOString();
+    const roundedFallbackScore = Math.round(pointsScore);
+
+    // Fallback dedup ngắn hạn
     const dedupWindowIso = new Date(Date.now() - 5000).toISOString();
     const { data: recentDup } = await supabase
       .from('lesson_attempts')
       .select('id, score, total, xp_earned, stars, created_at')
       .eq('user_id', userId)
       .eq('lesson_id', lessonId)
-      .eq('score', Math.max(0, finalScore))
+      .eq('score', Math.max(0, roundedFallbackScore))
       .eq('total', Math.max(0, finalTotalQuestions))
       .gte('created_at', dedupWindowIso)
       .order('created_at', { ascending: false })
@@ -215,7 +302,7 @@ exports.saveProgress = async (req, res) => {
           data: {
             id: currentProg.id,
             lessonId: currentProg.lesson_id,
-            score: currentProg.score,
+            score: Number(currentProg.score) || 0,
             totalQuestions: currentProg.total_questions ?? 0,
             correctAnswers: currentProg.correct_answers ?? 0,
             xpEarned: currentProg.xp_earned ?? 0,
@@ -237,7 +324,6 @@ exports.saveProgress = async (req, res) => {
       }
     }
 
-    // Kiểm tra tiến độ hiện có để xác định lần đầu hay làm lại
     const { data: existingProgress, error: existingErr } = await supabase
       .from('user_progress')
       .select('id, score, total_questions, correct_answers, xp_earned, stars, completed, completed_at')
@@ -246,21 +332,11 @@ exports.saveProgress = async (req, res) => {
       .maybeSingle();
 
     if (existingErr) {
-      console.error('Fetch existing progress error:', existingErr);
-      return res.status(500).json({
-        success: false,
-        error: existingErr.message,
-      });
+      return res.status(500).json({ success: false, error: existingErr.message });
     }
 
     const alreadyCompleted = existingProgress?.completed === true;
     const isFirstCompletion = isCompleted && !alreadyCompleted;
-
-    const attemptStars = computeStars(
-      finalCorrectAnswers,
-      finalTotalQuestions,
-      isCompleted,
-    );
 
     const attemptXpEarned = computeAttemptXP({
       rewardXP: lessonRow.reward_xp ?? 0,
@@ -270,14 +346,12 @@ exports.saveProgress = async (req, res) => {
       isFirstCompletion,
     });
 
-    // 1. Lưu 1 bản ghi lịch sử mới vào lesson_attempts
-    let attemptId = null;
     const { data: attemptData, error: attemptErr } = await supabase
       .from('lesson_attempts')
       .insert({
         user_id: userId,
         lesson_id: lessonId,
-        score: Math.max(0, finalScore),
+        score: Math.max(0, roundedFallbackScore),
         total: Math.max(0, finalTotalQuestions),
         xp_earned: attemptXpEarned,
         stars: attemptStars,
@@ -288,98 +362,63 @@ exports.saveProgress = async (req, res) => {
       .single();
 
     if (attemptErr) {
-      console.error('Insert lesson_attempts error:', attemptErr);
-      return res.status(500).json({
-        success: false,
-        error: attemptErr.message,
-      });
+      return res.status(500).json({ success: false, error: attemptErr.message });
     }
-    attemptId = attemptData?.id || null;
-
-    // 2. Upsert user_progress: giữ điểm/sao cao nhất, cộng dồn XP tích lũy
-    const nextBestScore = Math.max(existingProgress?.score ?? 0, finalScore);
-    const nextBestCorrect = Math.max(
-      existingProgress?.correct_answers ?? 0,
-      finalCorrectAnswers,
-    );
-    const nextBestStars = Math.max(existingProgress?.stars ?? 0, attemptStars);
-    const nextTotalXp = (existingProgress?.xp_earned ?? 0) + attemptXpEarned;
-    const nextCompleted = alreadyCompleted || isCompleted;
-    const nextCompletedAt =
-      existingProgress?.completed_at || (isCompleted ? now : null);
-
-    const progressData = {
-      user_id: userId,
-      lesson_id: lessonId,
-      score: nextBestScore,
-      total_questions: finalTotalQuestions || existingProgress?.total_questions || 0,
-      correct_answers: nextBestCorrect,
-      xp_earned: nextTotalXp,
-      stars: nextBestStars,
-      completed: nextCompleted,
-      completed_at: nextCompletedAt,
-      updated_at: now,
-    };
+    const attemptId = attemptData?.id || null;
 
     const { data, error } = await supabase
       .from('user_progress')
-      .upsert(progressData, { onConflict: 'user_id,lesson_id' })
-      .select(`
-        id,
-        lesson_id,
-        score,
-        total_questions,
-        correct_answers,
-        xp_earned,
-        stars,
-        completed,
-        completed_at,
-        created_at,
-        updated_at
-      `)
+      .upsert(
+        {
+          user_id: userId,
+          lesson_id: lessonId,
+          score: Math.max(Number(existingProgress?.score) || 0, roundedFallbackScore),
+          total_questions: finalTotalQuestions || existingProgress?.total_questions || 0,
+          correct_answers: Math.max(existingProgress?.correct_answers ?? 0, finalCorrectAnswers),
+          xp_earned: (existingProgress?.xp_earned ?? 0) + attemptXpEarned,
+          stars: Math.max(existingProgress?.stars ?? 0, attemptStars),
+          completed: alreadyCompleted || isCompleted,
+          completed_at: existingProgress?.completed_at || (isCompleted ? now : null),
+          updated_at: now,
+        },
+        { onConflict: 'user_id,lesson_id' },
+      )
+      .select('id, lesson_id, score, total_questions, correct_answers, xp_earned, stars, completed, completed_at, created_at, updated_at')
       .single();
 
     if (error) {
-      console.error('Save progress error:', error);
-      // Rollback bù nếu lưu user_progress thất bại sau khi đã insert lesson_attempts
       if (attemptId) {
         await supabase.from('lesson_attempts').delete().eq('id', attemptId);
       }
-      return res.status(500).json({
-        success: false,
-        error: error.message,
-      });
+      return res.status(500).json({ success: false, error: error.message });
     }
 
-    // 3. Kiểm tra & trao huy hiệu mới (idempotent)
     const newAchievements = await checkAndUnlockAchievements(userId);
-
-    const formattedData = {
-      id: data.id,
-      lessonId: data.lesson_id,
-      score: data.score,
-      totalQuestions: data.total_questions ?? 0,
-      correctAnswers: data.correct_answers ?? 0,
-      xpEarned: data.xp_earned ?? 0,
-      stars: data.stars ?? 0,
-      completed: data.completed === true,
-      completedAt: data.completed_at,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
-      attemptId,
-      attemptStars,
-      attemptXpEarned,
-      xpGained: attemptXpEarned,
-      isFirstCompletion,
-      isFirstAttempt: isFirstCompletion,
-      duplicate: false,
-      newAchievements,
-    };
 
     return res.status(200).json({
       success: true,
       message: 'Lưu tiến độ thành công',
-      data: formattedData,
+      data: {
+        id: data.id,
+        lessonId: data.lesson_id,
+        score: Number(data.score) || 0,
+        totalQuestions: data.total_questions ?? 0,
+        correctAnswers: data.correct_answers ?? 0,
+        xpEarned: data.xp_earned ?? 0,
+        stars: data.stars ?? 0,
+        completed: data.completed === true,
+        completedAt: data.completed_at,
+        createdAt: data.created_at,
+        updatedAt: data.updated_at,
+        attemptId,
+        attemptStars,
+        attemptXpEarned,
+        xpGained: attemptXpEarned,
+        isFirstCompletion,
+        isFirstAttempt: isFirstCompletion,
+        duplicate: false,
+        newAchievements,
+      },
     });
   } catch (error) {
     console.error('Save progress server error:', error);
@@ -441,7 +480,7 @@ exports.getMyAttempts = async (req, res) => {
     const formatted = (data || []).map((row) => ({
       id: row.id,
       lessonId: row.lesson_id,
-      score: row.score ?? 0,
+      score: Number(row.score) || 0,
       total: row.total ?? 0,
       xpEarned: row.xp_earned ?? 0,
       stars: row.stars ?? 0,
@@ -473,7 +512,7 @@ exports.getMyAttempts = async (req, res) => {
 };
 
 // ======================================================
-// GAMIFICATION SUMMARY (Streak UTC+7, Level, Mục tiêu hằng ngày)
+// GAMIFICATION SUMMARY (Streak UTC+7, Level, Mục tiêu hằng ngày theo lesson_id khác nhau)
 // ======================================================
 exports.getProgressSummary = async (req, res) => {
   try {
@@ -487,7 +526,7 @@ exports.getProgressSummary = async (req, res) => {
           .eq('user_id', userId),
         supabase
           .from('lesson_attempts')
-          .select('created_at')
+          .select('lesson_id, created_at')
           .eq('user_id', userId)
           .order('created_at', { ascending: false }),
       ]);
@@ -513,17 +552,18 @@ exports.getProgressSummary = async (req, res) => {
 
     const todayKey = getVietnamTodayKey();
     const dateKeySet = new Set();
-    let dailyCompleted = 0;
+    const todayDistinctLessons = new Set();
 
     for (const att of attemptRows || []) {
       const key = toVietnamDateKey(att.created_at);
       if (!key) continue;
       dateKeySet.add(key);
-      if (key === todayKey) {
-        dailyCompleted += 1;
+      if (key === todayKey && att.lesson_id) {
+        todayDistinctLessons.add(att.lesson_id);
       }
     }
 
+    const dailyCompleted = todayDistinctLessons.size;
     const { streakDays, studiedToday } = computeStreakDays(dateKeySet, todayKey);
     const levelInfo = computeLevelFromXP(totalXP);
 
