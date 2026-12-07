@@ -196,3 +196,151 @@ exports.getUserProgress = async (req, res) => {
     return sendError(res, error);
   }
 };
+
+exports.getAnalytics = async (req, res) => {
+  try {
+    const gradeFilter = req.query.grade ? String(req.query.grade).trim() : "";
+    const subjectFilter = req.query.subjectId
+      ? String(req.query.subjectId).trim().toLowerCase()
+      : "";
+
+    let lessonsQuery = supabase
+      .from("lessons")
+      .select("id, title, grade, subject_id, unlocked, content");
+    if (gradeFilter) lessonsQuery = lessonsQuery.eq("grade", gradeFilter);
+    if (subjectFilter) lessonsQuery = lessonsQuery.eq("subject_id", subjectFilter);
+
+    const [{ data: lessonsData, error: lessonsErr }, { data: progressData, error: progErr }, { data: attemptsData }] =
+      await Promise.all([
+        lessonsQuery,
+        supabase
+          .from("user_progress")
+          .select("lesson_id, completed, correct_answers, total_questions"),
+        supabase
+          .from("lesson_attempts")
+          .select("lesson_id, answers")
+          .limit(2000),
+      ]);
+
+    if (lessonsErr) throw lessonsErr;
+    if (progErr) throw progErr;
+
+    const lessonMap = new Map((lessonsData || []).map((l) => [l.id, l]));
+
+    // 1. Bài học hoàn thành thấp nhất
+    const progByLesson = new Map();
+    for (const row of progressData || []) {
+      if (!lessonMap.has(row.lesson_id)) continue;
+      const prev = progByLesson.get(row.lesson_id) || {
+        attemptsCount: 0,
+        completedCount: 0,
+        scoreSumPercent: 0,
+      };
+      prev.attemptsCount += 1;
+      if (row.completed) prev.completedCount += 1;
+      const pct =
+        row.total_questions > 0
+          ? (row.correct_answers / row.total_questions) * 100
+          : 0;
+      prev.scoreSumPercent += pct;
+      progByLesson.set(row.lesson_id, prev);
+    }
+
+    const lowestCompletionLessons = (lessonsData || [])
+      .map((lesson) => {
+        const stats = progByLesson.get(lesson.id) || {
+          attemptsCount: 0,
+          completedCount: 0,
+          scoreSumPercent: 0,
+        };
+        const completionRate =
+          stats.attemptsCount > 0
+            ? Math.round((stats.completedCount / stats.attemptsCount) * 100)
+            : 0;
+        const avgScorePercent =
+          stats.attemptsCount > 0
+            ? Math.round(stats.scoreSumPercent / stats.attemptsCount)
+            : 0;
+
+        return {
+          lessonId: lesson.id,
+          title: lesson.title,
+          grade: lesson.grade,
+          subjectId: lesson.subject_id,
+          attemptsCount: stats.attemptsCount,
+          completedCount: stats.completedCount,
+          completionRate,
+          avgScorePercent,
+        };
+      })
+      .sort((a, b) => {
+        if (a.completionRate !== b.completionRate) {
+          return a.completionRate - b.completionRate;
+        }
+        return b.attemptsCount - a.attemptsCount;
+      })
+      .slice(0, 20);
+
+    // 2. Câu hỏi sai nhiều nhất
+    const questionStatsMap = new Map();
+    for (const att of attemptsData || []) {
+      const lesson = lessonMap.get(att.lesson_id);
+      if (!lesson || !Array.isArray(att.answers)) continue;
+
+      const lessonQuestions = Array.isArray(lesson.content?.questions)
+        ? lesson.content.questions
+        : [];
+
+      for (const ans of att.answers) {
+        const qId = ans?.questionId;
+        if (qId === undefined || qId === null) continue;
+        const key = `${att.lesson_id}::${qId}`;
+        if (!questionStatsMap.has(key)) {
+          const matchedQ = lessonQuestions.find(
+            (q) => String(q.id) === String(qId),
+          );
+          questionStatsMap.set(key, {
+            lessonId: lesson.id,
+            lessonTitle: lesson.title,
+            grade: lesson.grade,
+            subjectId: lesson.subject_id,
+            questionId: qId,
+            questionText: matchedQ?.question || `Câu hỏi #${qId}`,
+            totalAnswers: 0,
+            wrongCount: 0,
+          });
+        }
+        const entry = questionStatsMap.get(key);
+        entry.totalAnswers += 1;
+        if (ans.isCorrect === false) {
+          entry.wrongCount += 1;
+        }
+      }
+    }
+
+    const mostMissedQuestions = Array.from(questionStatsMap.values())
+      .filter((item) => item.wrongCount > 0)
+      .map((item) => ({
+        ...item,
+        wrongRate:
+          item.totalAnswers > 0
+            ? Math.round((item.wrongCount / item.totalAnswers) * 100)
+            : 0,
+      }))
+      .sort((a, b) => {
+        if (b.wrongCount !== a.wrongCount) return b.wrongCount - a.wrongCount;
+        return b.wrongRate - a.wrongRate;
+      })
+      .slice(0, 20);
+
+    return res.json({
+      success: true,
+      data: {
+        lowestCompletionLessons,
+        mostMissedQuestions,
+      },
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+};

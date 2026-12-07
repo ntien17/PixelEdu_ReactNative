@@ -12,15 +12,16 @@ interface Props {
 export default function LessonCard({ lesson, onPress }: Props) {
   const subject = getSubjectConfig(lesson.subjectId);
   const subjectLabel = subject ? `${subject.icon} ${subject.name}` : lesson.subjectId;
+  const unlocked = lesson.isUnlocked ?? lesson.unlocked;
 
   return (
     <Pressable
       style={({ pressed }) => [
         styles.card,
-        !lesson.unlocked && styles.lockedCard,
+        !unlocked && styles.lockedCard,
         pressed && styles.cardPressed,
       ]}
-      onPress={() => lesson.unlocked && onPress(lesson)}
+      onPress={() => onPress(lesson)}
     >
       <View style={styles.topRow}>
         <View style={styles.badgeWrap}>
@@ -29,20 +30,26 @@ export default function LessonCard({ lesson, onPress }: Props) {
         <Text style={styles.xpText}>+{lesson.rewardXP} XP ⭐</Text>
       </View>
 
-      <Text style={[styles.title, !lesson.unlocked && styles.lockedText]}>
-        {lesson.unlocked ? lesson.title : `🔒 ${lesson.title}`}
+      <Text style={[styles.title, !unlocked && styles.lockedText]}>
+        {unlocked ? lesson.title : `🔒 ${lesson.title}`}
       </Text>
 
       <Text style={styles.desc} numberOfLines={2}>
         {lesson.description}
       </Text>
 
+      {!unlocked && lesson.lockReason ? (
+        <View style={styles.lockReasonBox}>
+          <Text style={styles.lockReasonText}>🔒 {lesson.lockReason}</Text>
+        </View>
+      ) : null}
+
       <View style={styles.bottomRow}>
         <Text style={styles.stars}>
           {'★'.repeat(lesson.stars) + '☆'.repeat(3 - lesson.stars)}
         </Text>
-        <View style={[styles.playBtn, !lesson.unlocked && styles.lockedBtn]}>
-          <Text style={styles.playText}>{lesson.unlocked ? 'Chơi Ngay 🎮' : 'Chưa Mở'}</Text>
+        <View style={[styles.playBtn, !unlocked && styles.lockedBtn]}>
+          <Text style={styles.playText}>{unlocked ? 'Chơi Ngay 🎮' : 'Xem điều kiện'}</Text>
         </View>
       </View>
     </Pressable>
@@ -122,6 +129,18 @@ const styles = StyleSheet.create({
   },
   lockedBtn: {
     backgroundColor: COLORS.disabledBackground,
+  },
+  lockReasonBox: {
+    marginTop: 8,
+    backgroundColor: COLORS.warningLight,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  lockReasonText: {
+    fontSize: 12,
+    color: COLORS.warningText,
+    fontWeight: '600',
   },
   playText: {
     color: COLORS.onPrimary,

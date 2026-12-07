@@ -47,5 +47,6 @@ router.post("/login", verifyCsrf, authController.login);
 
 // Đăng xuất
 router.post("/logout", verifyCsrf, authController.logout);
+router.get("/idle-logout", authController.idleLogout);
 
 module.exports = router;

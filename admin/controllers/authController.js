@@ -6,9 +6,18 @@ exports.showLogin = (req, res) => {
     return res.redirect("/dashboard");
   }
 
+  let notice = null;
+  if (req.query.expired === "idle") {
+    notice =
+      "Bạn đã không thao tác trong 15 phút. Hệ thống đã tự động đăng xuất, vui lòng đăng nhập lại.";
+  } else if (req.query.expired === "session") {
+    notice = "Phiên đăng nhập quản trị đã hết hạn. Vui lòng đăng nhập lại.";
+  }
+
   res.render("auth/login", {
     title: "Đăng nhập quản trị",
     error: null,
+    notice,
   });
 };
 
@@ -53,6 +62,7 @@ exports.login = async (req, res) => {
       req.session.accessToken = session.access_token;
       req.session.refreshToken = session.refresh_token;
       req.session.expiresAt = session.expires_at;
+      req.session.lastActivityAt = Date.now();
 
       req.session.save((saveError) => {
         if (saveError) {
@@ -107,5 +117,13 @@ exports.logout = (req, res) => {
 
     res.clearCookie("pixeledu.sid");
     res.redirect("/login");
+  });
+};
+
+// Tự động đăng xuất khi không thao tác 15 phút
+exports.idleLogout = (req, res) => {
+  req.session.destroy(() => {
+    res.clearCookie("pixeledu.sid");
+    res.redirect("/login?expired=idle");
   });
 };

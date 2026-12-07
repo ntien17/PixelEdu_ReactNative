@@ -4,6 +4,13 @@ require("dotenv").config({
 
 const supabase = require("../config/supabase");
 const { GRADES } = require("../constants/curriculum");
+const {
+  VIETNAMESE_BANK,
+  ENGLISH_BANK,
+  SCIENCE_BANK,
+  HISTORY_BANK,
+  GEOGRAPHY_BANK,
+} = require("./curriculumBanks");
 
 function makeOptions(correct, candidates) {
   const set = new Set([String(correct)]);
@@ -100,7 +107,7 @@ const MATH_TOPICS = {
   ],
 };
 
-function generateMathQuestions(grade, lessonIdx) {
+function generateMathQuestions(grade, lessonIdx, section) {
   const gradeNum = Number(grade.replace("Lớp ", ""));
   const questions = [];
 
@@ -111,6 +118,122 @@ function generateMathQuestions(grade, lessonIdx) {
     let answer = "";
     let candidates = [];
     let explanation = "";
+
+    // Tăng độ khó theo mục học tập (vẫn trong chương trình Tiểu học)
+    if (section === "advanced_review" && q >= 6) {
+      if (gradeNum === 1) {
+        const a = (q % 4) + 3;
+        const b = (q % 3) + 2;
+        const total = a + b + 2;
+        question = `Tìm số thích hợp điền vào chỗ trống: ${a} + ? = ${total}`;
+        answer = `${b + 2}`;
+        candidates = [`${b + 1}`, `${b + 3}`, `${total}`];
+        explanation = `Lấy ${total} - ${a} = ${b + 2}, nên ${a} + ${b + 2} = ${total}.`;
+      } else if (gradeNum === 2) {
+        const a = 24 + q * 2;
+        const b = 12 + (q % 4);
+        const c = 5 + (q % 3);
+        const res = a + b - c;
+        question = `Một cửa hàng buổi sáng bán ${a} quyển vở, buổi chiều bán thêm ${b} quyển rồi trả lại kho ${c} quyển bị nhăn. Cửa hàng đã bán tất cả bao nhiêu quyển?`;
+        answer = `${res} quyển`;
+        candidates = [`${res + c} quyển`, `${res - 2} quyển`, `${a + b + c} quyển`];
+        explanation = `Tính lần lượt: ${a} + ${b} - ${c} = ${res} quyển vở.`;
+      } else if (gradeNum === 3) {
+        const perBag = (q % 3) + 4;
+        const bags = (q % 3) + 3;
+        const extra = (q % 4) + 2;
+        const res = perBag * bags + extra;
+        question = `Có ${bags} túi kẹo, mỗi túi có ${perBag} viên, và thêm ${extra} viên rời bên ngoài. Có tất cả bao nhiêu viên kẹo?`;
+        answer = `${res} viên`;
+        candidates = [`${perBag * bags} viên`, `${res + perBag} viên`, `${perBag + bags + extra} viên`];
+        explanation = `Số kẹo trong ${bags} túi là ${perBag} × ${bags} = ${perBag * bags}. Cộng thêm ${extra} viên được ${res} viên.`;
+      } else if (gradeNum === 4) {
+        const rong = (q % 4) + 4;
+        const dai = rong + 4;
+        const dt = dai * rong;
+        question = `Hình chữ nhật có chiều rộng ${rong} cm, chiều dài hơn chiều rộng 4 cm. Diện tích hình chữ nhật là:`;
+        answer = `${dt} cm²`;
+        candidates = [`${(dai + rong) * 2} cm²`, `${dt + 4} cm²`, `${rong * rong} cm²`];
+        explanation = `Chiều dài = ${rong} + 4 = ${dai} cm. Diện tích = ${dai} × ${rong} = ${dt} cm².`;
+      } else {
+        const gia = 120000 + (q % 3) * 40000;
+        const giamPct = 10 + (q % 2) * 10;
+        const conLai = gia - (gia * giamPct) / 100;
+        question = `Một chiếc cặp giá ${gia.toLocaleString("vi-VN")} đồng được giảm giá ${giamPct}%. Sau khi giảm giá chiếc cặp còn bao nhiêu tiền?`;
+        answer = `${conLai.toLocaleString("vi-VN")} đồng`;
+        candidates = [
+          `${((gia * giamPct) / 100).toLocaleString("vi-VN")} đồng`,
+          `${(conLai + 10000).toLocaleString("vi-VN")} đồng`,
+          `${(gia - giamPct * 100).toLocaleString("vi-VN")} đồng`,
+        ];
+        explanation = `Số tiền được giảm = ${gia} × ${giamPct}% = ${(gia * giamPct) / 100} đồng. Còn lại ${conLai} đồng.`;
+      }
+
+      questions.push({
+        id,
+        question,
+        options: makeOptions(answer, candidates),
+        answer,
+        explanation,
+      });
+      continue;
+    }
+
+    if (section === "basic_review" && q >= 7) {
+      if (gradeNum === 1) {
+        const a = (q % 5) + 4;
+        const b = (q % 3) + 2;
+        const c = (q % 3) + 1;
+        const res = a + b - c;
+        question = `Tính: ${a} + ${b} - ${c} = ?`;
+        answer = `${res}`;
+        candidates = [res + 1, Math.max(0, res - 1), res + 2];
+        explanation = `Tính từ trái sang phải: ${a} + ${b} = ${a + b}, rồi ${a + b} - ${c} = ${res}.`;
+      } else if (gradeNum === 2) {
+        const factor = (q % 3) + 2;
+        const mul = (q % 4) + 3;
+        const extra = (q % 5) + 4;
+        const res = factor * mul + extra;
+        question = `Tính: ${factor} × ${mul} + ${extra} = ?`;
+        answer = `${res}`;
+        candidates = [res + factor, res - 2, factor * (mul + extra)];
+        explanation = `Nhân trước cộng sau: ${factor} × ${mul} = ${factor * mul}, cộng ${extra} = ${res}.`;
+      } else if (gradeNum === 3) {
+        const a = (q % 4) + 3;
+        const b = (q % 3) + 2;
+        const c = (q % 3) + 4;
+        const res = (a + b) * c;
+        question = `Tính giá trị biểu thức: (${a} + ${b}) × ${c} = ?`;
+        answer = `${res}`;
+        candidates = [a + b * c, res + c, Math.max(1, res - c)];
+        explanation = `Tính trong ngoặc trước: ${a} + ${b} = ${a + b}, rồi ${a + b} × ${c} = ${res}.`;
+      } else if (gradeNum === 4) {
+        const kg = (q % 4) + 2;
+        const g = (q % 3) * 100 + 250;
+        const res = kg * 1000 + g;
+        question = `Đổi đơn vị: ${kg} kg ${g} g = ... g?`;
+        answer = `${res} g`;
+        candidates = [`${kg * 100 + g} g`, `${res + 100} g`, `${kg + g} g`];
+        explanation = `1 kg = 1.000 g nên ${kg} kg ${g} g = ${kg * 1000} + ${g} = ${res} g.`;
+      } else {
+        const m = (q % 4) + 2;
+        const cm = (q % 5) * 10 + 15;
+        const res = (m + cm / 100).toFixed(2);
+        question = `Viết số đo sau dưới dạng số thập phân: ${m} m ${cm} cm = ... m?`;
+        answer = `${res} m`;
+        candidates = [`${m}.${cm + 10} m`, `${(m + cm / 10).toFixed(1)} m`, `${m * 100 + cm} m`];
+        explanation = `1 cm = 0,01 m nên ${cm} cm = ${(cm / 100).toFixed(2)} m. Vậy kết quả là ${res} m.`;
+      }
+
+      questions.push({
+        id,
+        question,
+        options: makeOptions(answer, candidates),
+        answer,
+        explanation,
+      });
+      continue;
+    }
 
     if (gradeNum === 1) {
       if (lessonIdx === 1 || lessonIdx === 4) {
@@ -139,11 +262,18 @@ function generateMathQuestions(grade, lessonIdx) {
       } else if (lessonIdx === 6) {
         const shapes = [
           { q: "Hình nào có 3 cạnh và 3 góc?", a: "Hình tam giác", c: ["Hình tròn", "Hình vuông", "Hình chữ nhật"], e: "Hình tam giác luôn có đúng 3 cạnh và 3 đỉnh." },
-          { q: "Hình nào có 4 cạnh bằng nhau?", a: "Hình vuông", c: ["Hình tam giác", "Hình tròn", "Hình thoi dẹt"], e: "Hình vuông có 4 góc vuông và 4 cạnh dài bằng nhau." },
+          { q: "Hình nào có 4 cạnh dài bằng nhau?", a: "Hình vuông", c: ["Hình tam giác", "Hình tròn", "Hình thoi dẹt"], e: "Hình vuông có 4 góc vuông và 4 cạnh dài bằng nhau." },
           { q: "Bánh xe đạp có dạng hình gì?", a: "Hình tròn", c: ["Hình vuông", "Hình tam giác", "Hình chữ nhật"], e: "Bánh xe lăn tròn đều nên có dạng hình tròn." },
+          { q: "Mặt bảng lớp học thường có dạng hình gì?", a: "Hình chữ nhật", c: ["Hình tròn", "Hình tam giác", "Hình ngôi sao"], e: "Bảng lớp có 2 cạnh dài và 2 cạnh ngắn bằng nhau từng cặp." },
+          { q: "Biển báo giao thông hình 3 cạnh thuộc dạng hình gì?", a: "Hình tam giác", c: ["Hình vuông", "Hình tròn", "Hình chữ nhật"], e: "Hình có 3 cạnh khép kín là hình tam giác." },
+          { q: "Mặt đồng hồ treo tường hình tròn không có đặc điểm nào sau đây?", a: "Có 4 góc vuông", c: ["Đường viền cong khép kín", "Không có cạnh thẳng", "Lăn được"], e: "Hình tròn không có cạnh thẳng và không có góc." },
+          { q: "Hình vuông có tất cả bao nhiêu cạnh?", a: "4 cạnh", c: ["3 cạnh", "5 cạnh", "6 cạnh"], e: "Mỗi hình vuông gồm đúng 4 cạnh bằng nhau." },
+          { q: "Hình tam giác có bao nhiêu đỉnh?", a: "3 đỉnh", c: ["2 đỉnh", "4 đỉnh", "5 đỉnh"], e: "Hình tam giác có 3 cạnh và 3 đỉnh." },
+          { q: "Chiếc khăn tay vuông vắn có dạng hình gì?", a: "Hình vuông", c: ["Hình tròn", "Hình tam giác", "Hình bầu dục"], e: "Khăn tay có 4 cạnh đều nhau tạo thành hình vuông." },
+          { q: "Trong các hình sau, hình nào lăn được dễ dàng nhất?", a: "Hình tròn", c: ["Hình vuông", "Hình tam giác", "Hình chữ nhật"], e: "Hình tròn có đường bao cong đều nên lăn được dễ dàng." },
         ];
         const pick = shapes[q % shapes.length];
-        question = `${pick.q} (Câu ${id})`;
+        question = pick.q;
         answer = pick.a;
         candidates = pick.c;
         explanation = pick.e;
@@ -288,11 +418,19 @@ function generateMathQuestions(grade, lessonIdx) {
         explanation = `Trung bình cộng = (${a} + ${b} + ${c}) : 3 = ${a + b + c} : 3 = ${avg}.`;
       } else if (lessonIdx === 5) {
         const angles = [
-          { q: "Góc nào nhỏ hơn góc vuông?", a: "Góc nhọn", c: ["Góc tù", "Góc bẹt", "Góc vuông"], e: "Góc nhọn có số đo lớn hơn 0° và nhỏ hơn 90° (nhỏ hơn góc vuông)." },
+          { q: "Góc nào nhỏ hơn góc vuông?", a: "Góc nhọn", c: ["Góc tù", "Góc bẹt", "Góc vuông"], e: "Góc nhọn có số đo lớn hơn 0° và nhỏ hơn 90°." },
           { q: "Góc bẹt bằng mấy lần góc vuông?", a: "2 lần góc vuông", c: ["1 lần góc vuông", "3 lần góc vuông", "4 lần góc vuông"], e: "Góc bẹt có số đo 180° = 2 × 90°." },
+          { q: "Góc nào lớn hơn góc vuông nhưng nhỏ hơn góc bẹt?", a: "Góc tù", c: ["Góc nhọn", "Góc vuông", "Góc không"], e: "Góc tù lớn hơn 90° và nhỏ hơn 180°." },
+          { q: "Hai đường thẳng vuông góc tạo thành mấy góc vuông?", a: "4 góc vuông", c: ["1 góc vuông", "2 góc vuông", "3 góc vuông"], e: "Hai đường thẳng cắt nhau vuông góc tạo thành 4 góc vuông." },
+          { q: "Hai đường thẳng song song với nhau thì có đặc điểm gì?", a: "Không bao giờ cắt nhau", c: ["Luôn cắt nhau tại 1 điểm", "Tạo thành góc nhọn", "Vuông góc với nhau"], e: "Hai đường thẳng song song kéo dài mãi cũng không cắt nhau." },
+          { q: "Góc vuông có số đo bằng bao nhiêu độ?", a: "90°", c: ["45°", "60°", "180°"], e: "Mỗi góc vuông luôn có số đo đúng 90°." },
+          { q: "Hình chữ nhật có mấy cặp cạnh song song với nhau?", a: "2 cặp cạnh", c: ["1 cặp cạnh", "3 cặp cạnh", "4 cặp cạnh"], e: "Hai chiều dài song song với nhau và hai chiều rộng song song với nhau." },
+          { q: "Khi đồng hồ chỉ đúng 3 giờ, kim giờ và kim phút tạo thành góc gì?", a: "Góc vuông", c: ["Góc nhọn", "Góc tù", "Góc bẹt"], e: "Lúc 3 giờ, kim phút chỉ số 12 và kim giờ chỉ số 3 tạo góc 90° (góc vuông)." },
+          { q: "Khi đồng hồ chỉ đúng 6 giờ, kim giờ và kim phút tạo thành góc gì?", a: "Góc bẹt", c: ["Góc vuông", "Góc nhọn", "Góc tù"], e: "Lúc 6 giờ, hai kim thẳng hàng tạo thành góc 180° (góc bẹt)." },
+          { q: "Khi đồng hồ chỉ đúng 2 giờ, kim giờ và kim phút tạo thành góc gì?", a: "Góc nhọn", c: ["Góc vuông", "Góc tù", "Góc bẹt"], e: "Lúc 2 giờ, góc giữa hai kim nhỏ hơn 90° nên là góc nhọn." },
         ];
         const pick = angles[q % angles.length];
-        question = `${pick.q} (Câu ${id})`;
+        question = pick.q;
         answer = pick.a;
         candidates = pick.c;
         explanation = pick.e;
@@ -439,37 +577,63 @@ const VIETNAMESE_TOPICS = {
   ],
 };
 
-const VIETNAMESE_BANK = [
-  { q: "Tiếng Việt có tất cả bao nhiêu thanh điệu?", a: "6 thanh", c: ["4 thanh", "5 thanh", "7 thanh"], e: "Tiếng Việt có 6 thanh: ngang, huyền, sắc, hỏi, ngã, nặng." },
-  { q: "Chữ 'k' đứng trước các nguyên âm nào?", a: "i, e, ê", c: ["a, o, u", "ă, â, ô", "u, ư, o"], e: "Theo quy tắc chính tả, 'k' chỉ đứng trước i, e, ê; còn lại dùng 'c'." },
-  { q: "Chữ 'gh' đứng trước các nguyên âm nào?", a: "i, e, ê", c: ["a, ô, u", "o, ơ, ư", "ă, â, a"], e: "Quy tắc chính tả: 'gh' và 'ngh' đứng trước i, e, ê." },
-  { q: "Từ nào sau đây chỉ sự vật?", a: "Quyển sách", c: ["Chạy nhảy", "Xinh đẹp", "Chăm chỉ"], e: "'Quyển sách' là danh từ chỉ đồ vật (sự vật)." },
-  { q: "Từ nào sau đây chỉ hoạt động?", a: "Đọc bài", c: ["Cái bàn", "Cao lớn", "Màu xanh"], e: "'Đọc bài' là động từ chỉ hoạt động của con người." },
-  { q: "Từ nào sau đây chỉ đặc điểm?", a: "Rực rỡ", c: ["Bông hoa", "Hát múa", "Cây bàng"], e: "'Rực rỡ' là tính từ miêu tả đặc điểm màu sắc." },
-  { q: "Cuối câu hỏi ta dùng dấu câu nào?", a: "Dấu chấm hỏi (?)", c: ["Dấu chấm (.)", "Dấu phẩy (,)", "Dấu hai chấm (:)"], e: "Câu dùng để hỏi kết thúc bằng dấu chấm hỏi (?)." },
-  { q: "Trong câu 'Mặt trời tròn như quả bóng', tác giả dùng biện pháp nào?", a: "So sánh", c: ["Nhân hóa", "Điệp ngữ", "Nói quá"], e: "Có từ so sánh 'như' nối giữa 'Mặt trời' và 'quả bóng'." },
-  { q: "Từ trái nghĩa với 'chăm chỉ' là gì?", a: "Lười biếng", c: ["Siêng năng", "Cần cù", "Nhanh nhẹn"], e: "'Lười biếng' có nghĩa đối lập hoàn toàn với 'chăm chỉ'." },
-  { q: "Từ đồng nghĩa với 'dũng cảm' là gì?", a: "Can đảm", c: ["Nhút nhát", "Yếu đuối", "Sợ hãi"], e: "'Can đảm' và 'dũng cảm' có nghĩa giống nhau." },
-  { q: "Câu 'Bác nông dân đang cày ruộng' thuộc kiểu câu nào?", a: "Ai làm gì?", c: ["Ai là gì?", "Ai thế nào?", "Câu cảm"], e: "Vị ngữ 'đang cày ruộng' trả lời cho câu hỏi 'làm gì?'." },
-  { q: "Trong câu 'Chú mèo con đang ngủ say', bộ phận nào là chủ ngữ?", a: "Chú mèo con", c: ["đang ngủ", "ngủ say", "đang ngủ say"], e: "Chủ ngữ trả lời câu hỏi 'Con gì?' -> 'Chú mèo con'." },
-  { q: "Câu 'Chị Ong Nâu đi tìm mật hoa' dùng biện pháp nghệ thuật nào?", a: "Nhân hóa", c: ["So sánh", "Ẩn dụ", "Liệt kê"], e: "Gọi con ong bằng 'Chị' như con người là biện pháp nhân hóa." },
-  { q: "Danh từ riêng nào sau đây viết đúng quy tắc?", a: "Hà Nội", c: ["hà nội", "Hà nội", "hà Nội"], e: "Tên riêng địa danh phải viết hoa chữ cái đầu của mỗi tiếng." },
-  { q: "Cặp quan hệ từ 'Vì ... nên ...' biểu thị quan hệ gì?", a: "Nguyên nhân – Kết quả", c: ["Điều kiện – Kết quả", "Tương phản", "Tăng tiến"], e: "'Vì... nên...' nối vế chỉ nguyên nhân với vế chỉ kết quả." },
-];
+function rotateList(arr, offset) {
+  if (arr.length === 0) return [];
+  const shift = ((offset % arr.length) + arr.length) % arr.length;
+  return arr.slice(shift).concat(arr.slice(0, shift));
+}
 
-function generateSubjectQuestions(subjectName, topicTitle, bank, lessonIdx) {
-  const questions = [];
-  for (let q = 0; q < 10; q++) {
-    const item = bank[(lessonIdx * 3 + q) % bank.length];
-    questions.push({
-      id: q + 1,
-      question: `[${topicTitle}] ${item.q}`,
-      options: makeOptions(item.a, item.c),
-      answer: item.a,
-      explanation: item.e,
-    });
+function generateSubjectQuestions(grade, section, bank, lessonIdx) {
+  const gradeNum = Number(grade.replace("Lớp ", ""));
+  const tierPriority = {
+    new_lesson: ["new_lesson", "basic_review", "summer_review", "advanced_review"],
+    basic_review: ["basic_review", "new_lesson", "advanced_review", "summer_review"],
+    advanced_review: ["advanced_review", "basic_review", "summer_review", "new_lesson"],
+    summer_review: ["summer_review", "advanced_review", "basic_review", "new_lesson"],
+  }[section] || ["new_lesson", "basic_review", "advanced_review", "summer_review"];
+
+  const orderedPool = [];
+  const seen = new Set();
+
+  // Ưu tiên đúng lớp & đúng độ khó section trước, sau đó mở rộng dần để đủ 10 câu không trùng
+  for (const tier of tierPriority) {
+    const gradeMatched = rotateList(
+      bank.filter(
+        (item) =>
+          item.tier === tier &&
+          gradeNum >= (item.minGrade || 1) &&
+          gradeNum <= (item.maxGrade || 5),
+      ),
+      lessonIdx * 3,
+    );
+    for (const item of gradeMatched) {
+      if (!seen.has(item.q)) {
+        seen.add(item.q);
+        orderedPool.push(item);
+      }
+    }
   }
-  return questions;
+
+  for (const tier of tierPriority) {
+    const rest = rotateList(
+      bank.filter((item) => item.tier === tier),
+      lessonIdx * 3,
+    );
+    for (const item of rest) {
+      if (!seen.has(item.q)) {
+        seen.add(item.q);
+        orderedPool.push(item);
+      }
+    }
+  }
+
+  return orderedPool.slice(0, 10).map((item, q) => ({
+    id: q + 1,
+    question: item.q,
+    options: makeOptions(item.a, item.c),
+    answer: item.a,
+    explanation: item.e,
+  }));
 }
 
 // ==========================================
@@ -538,23 +702,6 @@ const ENGLISH_TOPICS = {
   ],
 };
 
-const ENGLISH_BANK = [
-  { q: "What color is the sky on a sunny day?", a: "Blue", c: ["Red", "Yellow", "Green"], e: "'Blue' nghĩa là màu xanh da trời." },
-  { q: "How do you say 'Xin chào' in English?", a: "Hello", c: ["Goodbye", "Thank you", "Sorry"], e: "'Hello' dùng để chào hỏi (Xin chào)." },
-  { q: "Which word means 'Con mèo'?", a: "Cat", c: ["Dog", "Bird", "Fish"], e: "'Cat' là con mèo; 'Dog' là con chó." },
-  { q: "Five + Three = ?", a: "Eight", c: ["Seven", "Nine", "Ten"], e: "5 + 3 = 8, tiếng Anh số 8 là 'Eight'." },
-  { q: "She ___ a student.", a: "is", c: ["am", "are", "be"], e: "Chủ ngữ ngôi thứ 3 số ít 'She' đi với động từ to be 'is'." },
-  { q: "I ___ to school every morning.", a: "go", c: ["goes", "going", "went"], e: "Thì hiện tại đơn với chủ ngữ 'I' dùng động từ nguyên mẫu 'go'." },
-  { q: "What is the opposite of 'Big'?", a: "Small", c: ["Tall", "Long", "Fast"], e: "'Big' (to) trái nghĩa với 'Small' (nhỏ)." },
-  { q: "Which day comes after Monday?", a: "Tuesday", c: ["Sunday", "Wednesday", "Friday"], e: "Thứ tự các ngày: Monday (Thứ 2) -> Tuesday (Thứ 3)." },
-  { q: "You use a ___ to write in your notebook.", a: "pen", c: ["chair", "table", "ruler"], e: "'Pen' là cái bút dùng để viết." },
-  { q: "Yesterday, they ___ at the zoo.", a: "were", c: ["was", "are", "is"], e: "'Yesterday' là quá khứ đơn, chủ ngữ số nhiều 'they' dùng 'were'." },
-  { q: "Can a bird fly? — Yes, it ___.", a: "can", c: ["can't", "is", "does"], e: "Câu hỏi bắt đầu bằng 'Can' trả lời khẳng định là 'Yes, it can'." },
-  { q: "How many months are there in a year?", a: "Twelve", c: ["Ten", "Eleven", "Seven"], e: "Một năm có 12 tháng ('Twelve months')." },
-  { q: "My mother's brother is my ___.", a: "uncle", c: ["aunt", "cousin", "grandfather"], e: "Anh/em trai của mẹ gọi là chú/cậu ('uncle')." },
-  { q: "This book is ___ than that one.", a: "more interesting", c: ["interesting", "most interesting", "interestinger"], e: "Tính từ dài 'interesting' ở so sánh hơn dùng 'more interesting'." },
-];
-
 // ==========================================
 // 4. KHOA HỌC (Lớp 3 - Lớp 5)
 // ==========================================
@@ -597,20 +744,6 @@ const SCIENCE_TOPICS = {
   ],
 };
 
-const SCIENCE_BANK = [
-  { q: "Cơ quan nào thực hiện trao đổi khí giữa cơ thể và môi trường?", a: "Phổi (cơ quan hô hấp)", c: ["Dạ dày", "Tim", "Thận"], e: "Phổi giúp lấy khí ô-xi và thải ra khí các-bô-níc." },
-  { q: "Bộ phận nào của cây hút nước và muối khoáng từ đất?", a: "Rễ cây", c: ["Lá cây", "Hoa", "Quả"], e: "Rễ cây bám vào đất để hút nước và chất khoáng nuôi cây." },
-  { q: "Quá trình cây xanh dùng ánh sáng mặt trời để tạo chất hữu cơ gọi là gì?", a: "Quang hợp", c: ["Hô hấp", "Thoát hơi nước", "Nảy mầm"], e: "Lá cây thực hiện quang hợp nhờ ánh sáng mặt trời và chất diệp lục." },
-  { q: "Trái Đất quay một vòng quanh Mặt Trời mất khoảng bao lâu?", a: "1 năm (365 ngày)", c: ["1 ngày", "1 tháng", "1 tuần"], e: "Trái Đất quay quanh Mặt Trời hết 1 năm, tự quay quanh mình hết 1 ngày." },
-  { q: "Khí nào chiếm tỉ lệ nhiều nhất trong không khí?", a: "Khí ni-tơ", c: ["Khí ô-xi", "Khí các-bô-níc", "Hơi nước"], e: "Không khí gồm khoảng 78% khí ni-tơ và 21% khí ô-xi." },
-  { q: "Nước chuyển từ thể lỏng sang thể hơi gọi là hiện tượng gì?", a: "Bay hơi", c: ["Ngưng tụ", "Đông đặc", "Nóng chảy"], e: "Khi gặp nhiệt, nước lỏng bay hơi thành hơi nước." },
-  { q: "Vật nào sau đây tự phát sáng?", a: "Mặt Trời", c: ["Mặt Trăng", "Quyển vở", "Chiếc gương"], e: "Mặt Trời là nguồn sáng tự nhiên; Mặt Trăng chỉ phản chiếu ánh sáng Mặt Trời." },
-  { q: "Âm thanh truyền được qua những môi trường nào?", a: "Rắn, lỏng và khí", c: ["Chỉ chất khí", "Chỉ chân không", "Chỉ chất lỏng"], e: "Âm thanh truyền qua chất rắn, lỏng, khí và không truyền được trong chân không." },
-  { q: "Nhóm chất nào cung cấp năng lượng chủ yếu cho cơ thể?", a: "Chất bột đường", c: ["Vi-ta-min", "Chất khoáng", "Nước"], e: "Chất bột đường (cơm, bánh mì, khoai...) cung cấp năng lượng chính." },
-  { q: "Vật liệu nào cách điện an toàn?", a: "Nhựa khô và cao su", c: ["Đồng", "Sắt", "Nhôm"], e: "Nhựa và cao su không dẫn điện nên dùng làm vỏ bọc dây điện." },
-  { q: "Nguồn năng lượng sạch, tái tạo được từ thiên nhiên là gì?", a: "Năng lượng mặt trời và gió", c: ["Than đá", "Dầu mỏ", "Khí đốt"], e: "Năng lượng mặt trời và gió là năng lượng tái tạo, ít gây ô nhiễm." },
-];
-
 // ==========================================
 // 5. LỊCH SỬ (Lớp 4 - Lớp 5)
 // ==========================================
@@ -640,19 +773,6 @@ const HISTORY_TOPICS = {
     "Ôn tập Lịch sử Lớp 5",
   ],
 };
-
-const HISTORY_BANK = [
-  { q: "Vị vua đầu tiên lập nên nhà nước Văn Lang là ai?", a: "Vua Hùng", c: ["An Dương Vương", "Ngô Quyền", "Lý Thái Tổ"], e: "Các Vua Hùng dựng nước Văn Lang, đóng đô ở Phong Châu (Phú Thọ)." },
-  { q: "Hai Bà Trưng phất cờ khởi nghĩa vào năm nào?", a: "Năm 40", c: ["Năm 938", "Năm 1010", "Năm 1789"], e: "Mùa xuân năm 40, Hai Bà Trưng khởi nghĩa đánh đuổi quân Đông Hán." },
-  { q: "Ai là người chỉ huy trận Bạch Đằng năm 938 đánh thắng quân Nam Hán?", a: "Ngô Quyền", c: ["Lê Hoàn", "Trần Hưng Đạo", "Đinh Bộ Lĩnh"], e: "Ngô Quyền dùng kế đóng cọc gỗ nhọn dưới sông Bạch Đằng năm 938." },
-  { q: "Năm 1010, vua Lý Thái Tổ quyết định dời đô từ Hoa Lư về đâu?", a: "Đại La (Thăng Long)", c: ["Cổ Loa", "Phú Xuân", "Lam Sơn"], e: "Vua Lý Thái Tổ dời đô ra Đại La và đổi tên thành Thăng Long." },
-  { q: "Hội nghị Diên Hồng diễn ra dưới triều đại nào?", a: "Nhà Trần", c: ["Nhà Lý", "Nhà Đinh", "Nhà Nguyễn"], e: "Vua Trần mở Hội nghị Diên Hồng hỏi ý các bô lão quyết tâm đánh giặc Nguyên." },
-  { q: "Người anh hùng áo vải đại phá 29 vạn quân Thanh năm 1789 là ai?", a: "Quang Trung (Nguyễn Huệ)", c: ["Lê Lợi", "Nguyễn Trãi", "Lý Thường Kiệt"], e: "Vua Quang Trung hành quân thần tốc đại phá quân Thanh dịp Tết Kỷ Dậu 1789." },
-  { q: "Nguyễn Tất Thành rời Bến Nhà Rồng ra đi tìm đường cứu nước vào năm nào?", a: "Năm 1911", c: ["Năm 1930", "Năm 1945", "Năm 1954"], e: "Ngày 5/6/1911, Nguyễn Tất Thành lên tàu Đô đốc La-tu-sơ Tơ-rê-vin." },
-  { q: "Ngày 2/9/1945 tại Quảng trường Ba Đình diễn ra sự kiện trọng đại nào?", a: "Bác Hồ đọc Tuyên ngôn Độc lập", c: ["Chiến thắng Điện Biên Phủ", "Giải phóng miền Nam", "Thành lập Đảng"], e: "Chủ tịch Hồ Chí Minh đọc Tuyên ngôn Độc lập khai sinh nước Việt Nam Dân chủ Cộng hòa." },
-  { q: "Chiến thắng Điện Biên Phủ 'lừng lẫy năm châu, chấn động địa cầu' diễn ra năm nào?", a: "Năm 1954", c: ["Năm 1945", "Năm 1968", "Năm 1975"], e: "Ngày 7/5/1954, quân dân ta giành toàn thắng tại tập đoàn cứ điểm Điện Biên Phủ." },
-  { q: "Ngày giải phóng hoàn toàn miền Nam, thống nhất đất nước là ngày nào?", a: "30/4/1975", c: ["19/8/1945", "2/9/1945", "7/5/1954"], e: "Chiến dịch Hồ Chí Minh toàn thắng vào trưa ngày 30/4/1975." },
-];
 
 // ==========================================
 // 6. ĐỊA LÝ (Lớp 4 - Lớp 5)
@@ -684,19 +804,6 @@ const GEOGRAPHY_TOPICS = {
   ],
 };
 
-const GEOGRAPHY_BANK = [
-  { q: "Đỉnh núi nào cao nhất Việt Nam nằm trên dãy Hoàng Liên Sơn?", a: "Phan-xi-păng", c: ["Ngọc Linh", "Bà Đen", "Lang Biang"], e: "Đỉnh Phan-xi-păng cao 3.143 m, được mệnh danh là 'Nóc nhà Đông Dương'." },
-  { q: "Vùng Tây Nguyên có đặc điểm địa hình nổi bật nào?", a: "Các cao nguyên xếp tầng", c: ["Đồng bằng thấp phẳng", "Quần đảo san hô", "Bãi bồi ven biển"], e: "Tây Nguyên gồm các cao nguyên rộng lớn như Kon Tum, Pleiku, Đắk Lắk, Lâm Viên." },
-  { q: "Cây công nghiệp lâu năm nổi tiếng nhất ở Tây Nguyên là gì?", a: "Cà phê", c: ["Lúa nước", "Đay", "Cây sú vẹt"], e: "Đất đỏ ba-zan ở Tây Nguyên rất thích hợp trồng cà phê, hồ tiêu, cao su." },
-  { q: "Đồng bằng nào là vựa lúa lớn nhất cả nước?", a: "Đồng bằng Nam Bộ", c: ["Đồng bằng Bắc Bộ", "Đồng bằng Thanh Hóa", "Trung du Bắc Bộ"], e: "Đồng bằng Nam Bộ rộng lớn và màu mỡ nhất, là vựa lúa và trái cây số 1 Việt Nam." },
-  { q: "Thành phố nào là thủ đô của nước Cộng hòa Xã hội Chủ nghĩa Việt Nam?", a: "Hà Nội", c: ["Thành phố Hồ Chí Minh", "Đà Nẵng", "Hải Phòng"], e: "Hà Nội là thủ đô ngàn năm văn hiến nằm ở trung tâm Đồng bằng Bắc Bộ." },
-  { q: "Việt Nam nằm ở khu vực nào của châu Á?", a: "Đông Nam Á", c: ["Nam Á", "Tây Á", "Đông Bắc Á"], e: "Việt Nam nằm trên bán đảo Đông Dương thuộc khu vực Đông Nam Á." },
-  { q: "Khí hậu nước ta có tính chất chung là gì?", a: "Nhiệt đới ẩm gió mùa", c: ["Ôn đới lục địa", "Hàn đới", "Hoang mạc khô hạn"], e: "Nước ta có khí hậu nhiệt đới ẩm gió mùa, nóng ẩm và mưa nhiều theo mùa." },
-  { q: "Hai quần đảo xa bờ lớn của Việt Nam trên Biển Đông là gì?", a: "Hoàng Sa và Trường Sa", c: ["Cát Bà và Cô Tô", "Phú Quốc và Côn Đảo", "Lý Sơn và Phú Quý"], e: "Quần đảo Hoàng Sa (Đà Nẵng) và Trường Sa (Khánh Hòa) thuộc chủ quyền Việt Nam." },
-  { q: "Châu lục nào có diện tích và dân số lớn nhất thế giới?", a: "Châu Á", c: ["Châu Âu", "Châu Phi", "Châu Đại Dương"], e: "Châu Á là châu lục rộng lớn nhất và đông dân nhất Trái Đất." },
-  { q: "Đại dương nào có diện tích lớn nhất trên Trái Đất?", a: "Thái Bình Dương", c: ["Đại Tây Dương", "Ấn Độ Dương", "Bắc Băng Dương"], e: "Thái Bình Dương rộng nhất và sâu nhất trong 4 đại dương." },
-];
-
 function buildLessonsPayload() {
   const rows = [];
 
@@ -717,17 +824,17 @@ function buildLessonsPayload() {
         let questions = [];
 
         if (subjectId === "math") {
-          questions = generateMathQuestions(grade, i);
+          questions = generateMathQuestions(grade, i, section);
         } else if (subjectId === "vietnamese") {
-          questions = generateSubjectQuestions("Tiếng Việt", topicTitle, VIETNAMESE_BANK, i);
+          questions = generateSubjectQuestions(grade, section, VIETNAMESE_BANK, i);
         } else if (subjectId === "english") {
-          questions = generateSubjectQuestions("Tiếng Anh", topicTitle, ENGLISH_BANK, i);
+          questions = generateSubjectQuestions(grade, section, ENGLISH_BANK, i);
         } else if (subjectId === "science") {
-          questions = generateSubjectQuestions("Khoa học", topicTitle, SCIENCE_BANK, i);
+          questions = generateSubjectQuestions(grade, section, SCIENCE_BANK, i);
         } else if (subjectId === "history") {
-          questions = generateSubjectQuestions("Lịch sử", topicTitle, HISTORY_BANK, i);
+          questions = generateSubjectQuestions(grade, section, HISTORY_BANK, i);
         } else if (subjectId === "geography") {
-          questions = generateSubjectQuestions("Địa lý", topicTitle, GEOGRAPHY_BANK, i);
+          questions = generateSubjectQuestions(grade, section, GEOGRAPHY_BANK, i);
         }
 
         rows.push({
@@ -782,6 +889,8 @@ async function seed() {
     }
   }
 
+  const forceUpdate = process.argv.includes("--force");
+
   const BATCH_SIZE = 50;
   for (let i = 0; i < toInsert.length; i += BATCH_SIZE) {
     const chunk = toInsert.slice(i, i + BATCH_SIZE);
@@ -792,16 +901,56 @@ async function seed() {
     }
   }
 
-  for (const row of toUpdate) {
-    const { id, ...fields } = row;
-    const { error } = await supabase.from("lessons").update(fields).eq("id", id);
-    if (error) {
-      console.error(`Lỗi update bài ${id}:`, error);
-      process.exit(1);
+  let updatedCount = 0;
+  if (!forceUpdate) {
+    console.log(
+      `Chế độ mặc định (chỉ thêm mới): bỏ qua ${toUpdate.length} bài đã tồn tại. Dùng --force nếu muốn ghi đè nội dung.`,
+    );
+  } else if (toUpdate.length > 0) {
+    const updateIds = toUpdate.map((r) => r.id);
+    const { data: attemptRefs } = await supabase
+      .from("lesson_attempts")
+      .select("lesson_id")
+      .in("lesson_id", updateIds);
+    const lessonsWithAttempts = new Set(
+      (attemptRefs || []).map((a) => a.lesson_id),
+    );
+
+    for (const row of toUpdate) {
+      if (lessonsWithAttempts.has(row.id)) {
+        console.warn(
+          `⚠️ Cảnh báo: Bài "${row.title}" (${row.id}) đã có dữ liệu lesson_attempts — chỉ cập nhật description & content, giữ nguyên stars/unlocked/reward_xp/badge.`,
+        );
+      }
+
+      // Khi --force chỉ cập nhật nội dung, không đụng stars, unlocked, reward_xp, badge
+      const safeFields = {
+        description: row.description,
+        content: row.content,
+      };
+
+      let lastError = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const { error } = await supabase
+          .from("lessons")
+          .update(safeFields)
+          .eq("id", row.id);
+        if (!error) {
+          lastError = null;
+          updatedCount += 1;
+          break;
+        }
+        lastError = error;
+        await new Promise((r) => setTimeout(r, 400 * attempt));
+      }
+      if (lastError) {
+        console.error(`Lỗi update bài ${row.id}:`, lastError);
+        process.exit(1);
+      }
     }
   }
 
-  console.log(`Hoàn tất! Đã thêm mới ${toInsert.length} bài, cập nhật ${toUpdate.length} bài.`);
+  console.log(`Hoàn tất! Đã thêm mới ${toInsert.length} bài, cập nhật ${updatedCount} bài.`);
   process.exit(0);
 }
 

@@ -58,6 +58,9 @@ export const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
+    width: '100%',
+    maxWidth: 1080,
+    alignSelf: 'center',
   },
 
   heroCard: {
@@ -359,6 +362,45 @@ export const styles = StyleSheet.create({
   retryText: {
     color: COLORS.onPrimary,
     fontWeight: '700',
+  },
+
+  attemptCard: {
+    marginTop: 10,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+
+  attemptTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+
+  attemptTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+
+  attemptStars: {
+    fontSize: 14,
+  },
+
+  attemptMetaRow: {
+    marginTop: 6,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  attemptMeta: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
   },
 });
 

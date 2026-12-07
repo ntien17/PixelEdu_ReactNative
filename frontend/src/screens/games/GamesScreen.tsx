@@ -12,6 +12,11 @@ import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GamePlayModal from '../../components/games/GamePlayModal';
+import LeaderboardModal from '../../components/leaderboard/LeaderboardModal';
+import {
+  getMyGameScores,
+  saveGameScore,
+} from '../../services/gameService';
 import {
   getGradeConfig,
   getSubjectConfig,
@@ -23,6 +28,7 @@ import {
 import {
   getGamesForFilter,
   type GameDefinition,
+  type GameModeId,
 } from '../../constants/games';
 import {
   ACCENT_THEMES,
@@ -47,16 +53,39 @@ export default function GamesScreen() {
   );
   const [selectedSubject, setSelectedSubject] = useState<SubjectId | 'all'>('all');
   const [activeGame, setActiveGame] = useState<GameDefinition | null>(null);
+  const [leaderboardVisible, setLeaderboardVisible] = useState(false);
+  const [leaderboardGameId, setLeaderboardGameId] = useState<GameModeId | 'all'>('all');
   const [bestScores, setBestScores] = useState<Record<string, number>>({});
+
+  const userId = session?.user?.id || 'guest';
+  const userStorageKey = `${GAME_SCORES_KEY}_${userId}`;
 
   useFocusEffect(
     useCallback(() => {
-      AsyncStorage.getItem(GAME_SCORES_KEY)
+      let active = true;
+      AsyncStorage.getItem(userStorageKey)
         .then((raw) => {
-          if (raw) setBestScores(JSON.parse(raw));
+          if (active && raw) setBestScores(JSON.parse(raw));
         })
         .catch(() => {});
-    }, []),
+
+      getMyGameScores()
+        .then((res) => {
+          if (!active) return;
+          const serverScores: Record<string, number> = {};
+          for (const item of res.scores || []) {
+            const k = `${item.grade}::${item.subjectId}::${item.gameId}`;
+            serverScores[k] = item.bestScore || 0;
+          }
+          setBestScores(serverScores);
+          void AsyncStorage.setItem(userStorageKey, JSON.stringify(serverScores));
+        })
+        .catch(() => {});
+
+      return () => {
+        active = false;
+      };
+    }, [userStorageKey]),
   );
 
   const subjectsForGrade = useMemo(
@@ -79,9 +108,24 @@ export default function GamesScreen() {
     setBestScores((prev) => {
       const nextBest = Math.max(prev[key] || 0, score);
       const updated = { ...prev, [key]: nextBest };
-      void AsyncStorage.setItem(GAME_SCORES_KEY, JSON.stringify(updated));
+      void AsyncStorage.setItem(userStorageKey, JSON.stringify(updated));
       return updated;
     });
+    void saveGameScore({
+      grade: selectedGrade,
+      subjectId: selectedSubject,
+      gameId,
+      score,
+    })
+      .then((saved) => {
+        if (!saved) return;
+        setBestScores((prev) => {
+          const updated = { ...prev, [key]: saved.bestScore };
+          void AsyncStorage.setItem(userStorageKey, JSON.stringify(updated));
+          return updated;
+        });
+      })
+      .catch(() => {});
   };
 
   const handleSelectGrade = (grade: GradeName) => {
@@ -108,14 +152,35 @@ export default function GamesScreen() {
         <View style={styles.innerContainer}>
           {/* HEADER */}
           <View style={styles.headerRow}>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.pageTitle}>🎮 Pixel Trò Chơi</Text>
               <Text style={styles.pageSubtitle}>
-                Vừa chơi vừa học theo từng lớp & môn học
+                Điểm trò chơi tách riêng với điểm XP bài học
               </Text>
             </View>
-            <View style={styles.pointsPill}>
-              <Text style={styles.pointsText}>🏆 {totalBestPoints} điểm</Text>
+            <View style={{ flexDirection: 'row', gap: SPACING.sm, alignItems: 'center' }}>
+              <View style={styles.pointsPill}>
+                <Text style={styles.pointsText}>🎮 {totalBestPoints} điểm</Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  setLeaderboardGameId('all');
+                  setLeaderboardVisible(true);
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.pointsPill,
+                  {
+                    backgroundColor: ACCENT_THEMES.purple.solid,
+                    borderColor: ACCENT_THEMES.purple.border,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.pointsText, { color: COLORS.white }]}>
+                  🏆 Xếp hạng
+                </Text>
+              </Pressable>
             </View>
           </View>
 
@@ -206,6 +271,13 @@ export default function GamesScreen() {
             })}
           </ScrollView>
 
+          {/* HINT BANNER */}
+          <View style={styles.hintBanner}>
+            <Text style={styles.hintBannerText}>
+              💡 Mẹo: Chơi nhiều môn để tăng tổng Điểm Trò chơi, bấm 🏆 BXH trên từng thẻ để xem xếp hạng riêng!
+            </Text>
+          </View>
+
           {/* GAMES GRID */}
           <View style={styles.gamesGrid}>
             {games.map((game) => {
@@ -252,10 +324,28 @@ export default function GamesScreen() {
                     {best > 0 ? `🏅 Kỷ lục: ${best} điểm` : `${selectedGrade} • ${subjectLabel}`}
                   </Text>
 
-                  <View style={[styles.playBtn, { backgroundColor: accent.solid }]}>
-                    <Text style={[styles.playBtnText, { color: accent.onSolid }]}>
-                      Chơi ngay →
-                    </Text>
+                  <View style={styles.cardActionsRow}>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        setLeaderboardGameId(game.id);
+                        setLeaderboardVisible(true);
+                      }}
+                      accessibilityRole="button"
+                      style={[
+                        styles.rankMiniBtn,
+                        { borderColor: accent.border, backgroundColor: COLORS.surface },
+                      ]}
+                    >
+                      <Text style={[styles.rankMiniBtnText, { color: accent.text }]}>
+                        🏆 BXH
+                      </Text>
+                    </Pressable>
+                    <View style={[styles.playBtn, { backgroundColor: accent.solid, flex: 1 }]}>
+                      <Text style={[styles.playBtnText, { color: accent.onSolid }]}>
+                        Chơi ngay →
+                      </Text>
+                    </View>
                   </View>
                 </Pressable>
               );
@@ -272,6 +362,13 @@ export default function GamesScreen() {
         subjectLabel={subjectLabel}
         onClose={() => setActiveGame(null)}
         onFinish={handleFinishGame}
+      />
+
+      <LeaderboardModal
+        visible={leaderboardVisible}
+        initialTab="games"
+        initialGameId={leaderboardGameId}
+        onClose={() => setLeaderboardVisible(false)}
       />
     </SafeAreaView>
   );
@@ -319,6 +416,8 @@ const styles = StyleSheet.create({
   },
   pillsScroll: {
     flexGrow: 0,
+    flexShrink: 0,
+    minHeight: TOUCH_TARGETS.minimum + SPACING.xs,
     marginBottom: SPACING.sm,
   },
   pillsContainer: {
@@ -417,6 +516,23 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: SPACING.xs,
   },
+  cardActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
+  rankMiniBtn: {
+    minHeight: TOUCH_TARGETS.minimum,
+    borderRadius: BORDER_RADIUS.pill,
+    borderWidth: BORDERS.thin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.sm,
+  },
+  rankMiniBtnText: {
+    ...TYPOGRAPHY.caption,
+    fontWeight: '800',
+  },
   playBtn: {
     minHeight: TOUCH_TARGETS.minimum,
     borderRadius: BORDER_RADIUS.pill,
@@ -427,5 +543,19 @@ const styles = StyleSheet.create({
   playBtnText: {
     ...TYPOGRAPHY.label,
     fontWeight: '700',
+  },
+  hintBanner: {
+    backgroundColor: COLORS.infoLight,
+    borderWidth: BORDERS.thin,
+    borderColor: ACCENT_THEMES.blue.border,
+    borderRadius: BORDER_RADIUS.lg,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
+  hintBannerText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.infoText,
+    fontWeight: '600',
   },
 });

@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import ProgressBar from "../../components/ui/ProgressBar";
 import ShakeView from "../../components/ui/ShakeView";
 import {
   BORDER_RADIUS,
@@ -27,7 +30,8 @@ import {
   type Lesson,
   type LessonQuestion,
 } from "../../services/lessonService";
-import { saveProgress } from "../../services/progressService";
+import { saveProgress, type AnswerSubmission } from "../../services/progressService";
+import { setLastLessonResult } from "../../utils/lessonResultStore";
 import { calcQuestionPoints } from "../../utils/quizScoring";
 
 export interface LessonReviewItem {
@@ -42,6 +46,14 @@ export interface LessonReviewItem {
 
 export const getReviewStorageKey = (lessonId: string) =>
   `pixeledu_review_${lessonId}`;
+
+function createClientAttemptId(): string {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 export default function LessonLearningScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -65,6 +77,7 @@ export default function LessonLearningScreen() {
   const [saving, setSaving] = useState(false);
 
   const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clientAttemptIdRef = useRef<string | null>(null);
 
   const handleBack = () => {
     if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current);
@@ -196,6 +209,22 @@ export default function LessonLearningScreen() {
       (finalPoints / questions.length) * lesson.rewardXP,
     );
 
+    const answersPayload: AnswerSubmission[] = questions.map((q, idx) => {
+      const solvedAns = nextSolvedMap[idx];
+      const wrongList = wrongChoicesMap[idx] || [];
+      const lastWrong = wrongList.slice(-1)[0] || null;
+      return {
+        questionId: q.id ?? idx + 1,
+        type: q.type || "multiple_choice",
+        selectedAnswer: solvedAns !== undefined ? solvedAns : lastWrong,
+        wrongSelections: wrongList,
+      };
+    });
+
+    if (!clientAttemptIdRef.current) {
+      clientAttemptIdRef.current = createClientAttemptId();
+    }
+
     setSaving(true);
     try {
       await AsyncStorage.setItem(
@@ -205,12 +234,40 @@ export default function LessonLearningScreen() {
 
       const savedProgress = await saveProgress(
         lesson.id,
-        Math.round(finalPoints),
+        Number(finalPoints.toFixed(2)),
         questions.length,
         finalCorrect,
         xpEarned,
         true,
+        answersPayload,
+        clientAttemptIdRef.current,
       );
+
+      clientAttemptIdRef.current = null;
+
+      const percentage =
+        questions.length > 0
+          ? Math.round((finalPoints / questions.length) * 100)
+          : 0;
+      const computedStars =
+        savedProgress.attemptStars ??
+        (percentage >= 85 ? 3 : percentage >= 50 ? 2 : 1);
+
+      setLastLessonResult({
+        lessonId: lesson.id,
+        progressId: savedProgress.id,
+        lessonTitle: lesson.title,
+        subjectId: lesson.subjectId,
+        grade: lesson.grade,
+        correctAnswers: finalCorrect,
+        totalQuestions: questions.length,
+        xpEarned: savedProgress.attemptXpEarned ?? xpEarned,
+        stars: computedStars,
+        percentage,
+        isFirstCompletion: savedProgress.isFirstCompletion ?? true,
+        newAchievements: savedProgress.newAchievements || [],
+        reviewItems,
+      });
 
       router.replace({
         pathname: "/lesson/result/[id]",
@@ -227,11 +284,25 @@ export default function LessonLearningScreen() {
     }
   };
 
+  const triggerHaptic = (isSuccess: boolean) => {
+    if (Platform.OS === "web") return;
+    try {
+      void Haptics.notificationAsync(
+        isSuccess
+          ? Haptics.NotificationFeedbackType.Success
+          : Haptics.NotificationFeedbackType.Error,
+      );
+    } catch {
+      // Ignore on unsupported devices
+    }
+  };
+
   const handleSelectAnswer = (option: string) => {
     if (isSolved || celebrating || saving) return;
     if (wrongChoices.includes(option)) return;
 
     if (option === question.answer) {
+      triggerHaptic(true);
       const pts = calcQuestionPoints(wrongCount, 1);
       const nextSolved = { ...solvedMap, [currentQuestion]: option };
       const nextEarned = { ...earnedPointsMap, [currentQuestion]: pts };
@@ -250,6 +321,7 @@ export default function LessonLearningScreen() {
         }
       }, 900);
     } else {
+      triggerHaptic(false);
       const shakeKey = `${currentQuestion}::${option}`;
       setShakeTriggers((prev) => ({
         ...prev,
@@ -347,14 +419,10 @@ export default function LessonLearningScreen() {
             <Text style={styles.progressScore}>⭐ ~{earnedXpPreview} XP</Text>
           </View>
 
-          <View style={styles.progressBar}>
-            <View
-              style={[
-                styles.progressValue,
-                { width: `${((currentQuestion + 1) / questions.length) * 100}%` },
-              ]}
-            />
-          </View>
+          <ProgressBar
+            value={((currentQuestion + 1) / questions.length) * 100}
+            showPercentage={false}
+          />
         </View>
 
         {/* QUESTION */}

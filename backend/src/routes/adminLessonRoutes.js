@@ -11,6 +11,7 @@ router.get("/", lessonController.getAllLessons);
 router.get("/curriculum", lessonController.getCurriculum);
 router.get("/:id", lessonController.getLessonById);
 router.post("/", lessonController.createLesson);
+router.post("/:id/duplicate", lessonController.duplicateLesson);
 router.patch("/:id", lessonController.updateLesson);
 router.delete("/:id", lessonController.deleteLesson);
 

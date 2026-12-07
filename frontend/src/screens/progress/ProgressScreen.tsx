@@ -17,9 +17,12 @@ import {
   useFocusEffect,
 } from 'expo-router';
 
+import { getLessons } from '../../services/lessonService';
 import {
+  getMyAttempts,
   getMyProgress,
-  UserProgress,
+  type LessonAttempt,
+  type UserProgress,
 } from '../../services/progressService';
 
 import PixelBadgeBoard from '../../components/badges/PixelBadgeBoard';
@@ -29,6 +32,10 @@ import { styles } from './ProgressScreen.styles';
 export default function ProgressScreen() {
   const [progress, setProgress] =
     useState<UserProgress[]>([]);
+  const [attempts, setAttempts] =
+    useState<LessonAttempt[]>([]);
+  const [totalLessonsCount, setTotalLessonsCount] =
+    useState(0);
 
   const [loading, setLoading] =
     useState(true);
@@ -43,10 +50,15 @@ export default function ProgressScreen() {
     try {
       setError('');
 
-      const data =
-        await getMyProgress();
+      const [data, attemptsData, lessonsData] = await Promise.all([
+        getMyProgress(),
+        getMyAttempts().catch(() => [] as LessonAttempt[]),
+        getLessons().catch(() => []),
+      ]);
 
       setProgress(data);
+      setAttempts(attemptsData);
+      setTotalLessonsCount(lessonsData.length);
     } catch (error: any) {
       console.error(
         'Load progress error:',
@@ -91,9 +103,9 @@ export default function ProgressScreen() {
     0
   );
 
-  const totalCorrect = progress.reduce(
+  const totalScore = progress.reduce(
     (total, item) =>
-      total + (item.correctAnswers || 0),
+      total + (item.score ?? item.correctAnswers ?? 0),
     0
   );
 
@@ -106,18 +118,24 @@ export default function ProgressScreen() {
   const accuracy =
     totalQuestions > 0
       ? Math.round(
-          (totalCorrect /
+          (totalScore /
             totalQuestions) *
             100
         )
       : 0;
 
+  const overviewDenominator =
+    totalLessonsCount > 0 ? totalLessonsCount : progress.length;
+
   const progressPercent =
-    progress.length > 0
-      ? Math.round(
-          (completedLessons /
-            progress.length) *
-            100
+    overviewDenominator > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (completedLessons /
+              overviewDenominator) *
+              100
+          )
         )
       : 0;
 
@@ -335,7 +353,9 @@ export default function ProgressScreen() {
               </View>
 
               <Text style={styles.progressDescription}>
-                {completedLessons} bài đã hoàn thành
+                {overviewDenominator > 0
+                  ? `${completedLessons}/${overviewDenominator} bài đã hoàn thành • Đạt ≥ 85% để lấy 3 ⭐`
+                  : `${completedLessons} bài đã hoàn thành`}
               </Text>
 
             </View>
@@ -398,13 +418,18 @@ export default function ProgressScreen() {
                  */
 
                 progress.map(item => {
+                  const effectiveScore =
+                    item.score ?? item.correctAnswers ?? 0;
 
                   const percentage =
                     item.totalQuestions > 0
-                      ? Math.round(
-                          (item.correctAnswers /
-                            item.totalQuestions) *
-                            100
+                      ? Math.min(
+                          100,
+                          Math.round(
+                            (effectiveScore /
+                              item.totalQuestions) *
+                              100
+                          )
                         )
                       : 0;
 
@@ -567,6 +592,51 @@ export default function ProgressScreen() {
 
               )}
 
+            </View>
+
+            {/* ATTEMPT HISTORY */}
+            <View style={styles.lessonSection}>
+              <Text style={styles.sectionTitle}>
+                🕒 Lịch sử làm bài gần đây ({attempts.length})
+              </Text>
+
+              {attempts.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Text style={styles.emptyText}>
+                    Chưa có lượt làm bài nào được ghi nhận.
+                  </Text>
+                </View>
+              ) : (
+                attempts.slice(0, 15).map((att) => {
+                  const pct =
+                    att.total > 0
+                      ? Math.round((att.score / att.total) * 100)
+                      : 0;
+                  const starsText =
+                    att.stars > 0
+                      ? '⭐'.repeat(att.stars) + '☆'.repeat(3 - att.stars)
+                      : '';
+                  return (
+                    <View key={att.id} style={styles.attemptCard}>
+                      <View style={styles.attemptTop}>
+                        <Text style={styles.attemptTitle} numberOfLines={1}>
+                          {att.lesson?.title || 'Bài học'}
+                        </Text>
+                        <Text style={styles.attemptStars}>{starsText}</Text>
+                      </View>
+                      <View style={styles.attemptMetaRow}>
+                        <Text style={styles.attemptMeta}>
+                          Điểm: {Number(att.score.toFixed(2))}/{att.total} ({pct}%)
+                        </Text>
+                        <Text style={styles.xpText}>+{att.xpEarned} XP</Text>
+                      </View>
+                      <Text style={styles.completedAtText}>
+                        {new Date(att.createdAt).toLocaleString('vi-VN')}
+                      </Text>
+                    </View>
+                  );
+                })
+              )}
             </View>
 
           </>

@@ -173,6 +173,19 @@ export function getGamesForFilter(
 // DỮ LIỆU TRÒ CHƠI THEO TỪNG LỚP & MÔN HỌC
 // ==================================================
 
+function shuffleList<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function randOffset(max: number): number {
+  return Math.floor(Math.random() * max);
+}
+
 export function getMatchPairs(
   grade: GradeName,
   subject: SubjectId | 'all',
@@ -180,97 +193,141 @@ export function getMatchPairs(
   const gradeNum = Number(grade.replace('Lớp ', ''));
 
   if (subject === 'math') {
-    const base = gradeNum * 3;
-    return [
+    const base = gradeNum * 3 + randOffset(5);
+    const pool: MatchPair[] = [
       { id: 'm1', left: `${base} + ${gradeNum + 2}`, right: `${base + gradeNum + 2}` },
-      { id: 'm2', left: `${base + 10} - ${gradeNum}`, right: `${base + 10 - gradeNum}` },
+      { id: 'm2', left: `${base + 12} - ${gradeNum + 1}`, right: `${base + 11 - gradeNum}` },
       { id: 'm3', left: `${gradeNum + 1} × 4`, right: `${(gradeNum + 1) * 4}` },
       { id: 'm4', left: `${(gradeNum + 2) * 3} : 3`, right: `${gradeNum + 2}` },
       { id: 'm5', left: `${base * 2} + 5`, right: `${base * 2 + 5}` },
+      { id: 'm6', left: `1 giờ`, right: `60 phút` },
+      { id: 'm7', left: `1 dm`, right: `10 cm` },
+      { id: 'm8', left: `Hình tam giác`, right: `3 cạnh` },
+      { id: 'm9', left: `Hình vuông`, right: `4 cạnh bằng nhau` },
+      { id: 'm10', left: `${gradeNum * 5} + ${gradeNum * 5}`, right: `${gradeNum * 10}` },
     ];
+    return shuffleList(pool).slice(0, 5);
   }
 
   if (subject === 'vietnamese') {
-    if (gradeNum <= 2) {
-      return [
-        { id: 'v1', left: 'Chăm chỉ', right: 'Từ chỉ đặc điểm' },
-        { id: 'v2', left: 'Đọc sách', right: 'Từ chỉ hoạt động' },
-        { id: 'v3', left: 'Quyển vở', right: 'Từ chỉ sự vật' },
-        { id: 'v4', left: 'Dấu ?', right: 'Cuối câu hỏi' },
-        { id: 'v5', left: 'i, e, ê', right: 'Đi sau k, gh, ngh' },
-      ];
-    }
-    return [
-      { id: 'v1', left: 'Dũng cảm ↔ Can đảm', right: 'Từ đồng nghĩa' },
-      { id: 'v2', left: 'Siêng năng ↔ Lười biếng', right: 'Từ trái nghĩa' },
-      { id: 'v3', left: 'Tròn như quả bóng', right: 'So sánh' },
-      { id: 'v4', left: 'Chị Ong Nâu', right: 'Nhân hóa' },
-      { id: 'v5', left: 'Vì... nên...', right: 'Nguyên nhân – Kết quả' },
-    ];
+    const pool: MatchPair[] = gradeNum <= 2
+      ? [
+          { id: 'v1', left: 'Chăm chỉ', right: 'Từ chỉ đặc điểm' },
+          { id: 'v2', left: 'Đọc sách', right: 'Từ chỉ hoạt động' },
+          { id: 'v3', left: 'Quyển vở', right: 'Từ chỉ sự vật' },
+          { id: 'v4', left: 'Dấu ?', right: 'Cuối câu hỏi' },
+          { id: 'v5', left: 'i, e, ê', right: 'Đi sau k, gh, ngh' },
+          { id: 'v6', left: 'Dấu !', right: 'Cuối câu cảm' },
+          { id: 'v7', left: 'Xanh ngắt', right: 'Từ chỉ màu sắc' },
+          { id: 'v8', left: 'Chạy bộ', right: 'Từ chỉ hoạt động' },
+          { id: 'v9', left: 'Ông bà', right: 'Người thân gia đình' },
+          { id: 'v10', left: 'Bầu trời', right: 'Viết đúng với tr' },
+        ]
+      : [
+          { id: 'v1', left: 'Dũng cảm ↔ Can đảm', right: 'Từ đồng nghĩa' },
+          { id: 'v2', left: 'Siêng năng ↔ Lười biếng', right: 'Từ trái nghĩa' },
+          { id: 'v3', left: 'Tròn như quả bóng', right: 'So sánh' },
+          { id: 'v4', left: 'Chị Ong Nâu', right: 'Nhân hóa' },
+          { id: 'v5', left: 'Vì... nên...', right: 'Nguyên nhân – Kết quả' },
+          { id: 'v6', left: 'Tuy... nhưng...', right: 'Tương phản' },
+          { id: 'v7', left: 'Long lanh', right: 'Từ láy' },
+          { id: 'v8', left: 'Quần áo', right: 'Từ ghép' },
+          { id: 'v9', left: 'Chín (quả) ↔ Chín (điểm)', right: 'Từ đồng âm' },
+          { id: 'v10', left: 'Chân bàn ↔ Chân người', right: 'Từ nhiều nghĩa' },
+        ];
+    return shuffleList(pool).slice(0, 5);
   }
 
   if (subject === 'english') {
-    if (gradeNum <= 2) {
-      return [
-        { id: 'e1', left: 'Apple', right: 'Quả táo' },
-        { id: 'e2', left: 'Blue', right: 'Màu xanh dương' },
-        { id: 'e3', left: 'Cat', right: 'Con mèo' },
-        { id: 'e4', left: 'Book', right: 'Quyển sách' },
-        { id: 'e5', left: 'Eight', right: 'Số tám' },
-      ];
-    }
-    return [
-      { id: 'e1', left: 'Library', right: 'Thư viện' },
-      { id: 'e2', left: 'Yesterday', right: 'Hôm qua' },
-      { id: 'e3', left: 'Weather', right: 'Thời tiết' },
-      { id: 'e4', left: 'Bicycle', right: 'Xe đạp' },
-      { id: 'e5', left: 'Environment', right: 'Môi trường' },
-    ];
+    const pool: MatchPair[] = gradeNum <= 2
+      ? [
+          { id: 'e1', left: 'Apple', right: 'Quả táo' },
+          { id: 'e2', left: 'Blue', right: 'Màu xanh dương' },
+          { id: 'e3', left: 'Cat', right: 'Con mèo' },
+          { id: 'e4', left: 'Book', right: 'Quyển sách' },
+          { id: 'e5', left: 'Eight', right: 'Số tám' },
+          { id: 'e6', left: 'Dog', right: 'Con chó' },
+          { id: 'e7', left: 'Yellow', right: 'Màu vàng' },
+          { id: 'e8', left: 'Pen', right: 'Cái bút' },
+          { id: 'e9', left: 'Sun', right: 'Mặt Trời' },
+          { id: 'e10', left: 'Teacher', right: 'Giáo viên' },
+        ]
+      : [
+          { id: 'e1', left: 'Library', right: 'Thư viện' },
+          { id: 'e2', left: 'Yesterday', right: 'Hôm qua' },
+          { id: 'e3', left: 'Weather', right: 'Thời tiết' },
+          { id: 'e4', left: 'Bicycle', right: 'Xe đạp' },
+          { id: 'e5', left: 'Environment', right: 'Môi trường' },
+          { id: 'e6', left: 'Breakfast', right: 'Bữa sáng' },
+          { id: 'e7', left: 'Mountain', right: 'Ngọn núi' },
+          { id: 'e8', left: 'Hospital', right: 'Bệnh viện' },
+          { id: 'e9', left: 'Summer', right: 'Mùa hè' },
+          { id: 'e10', left: 'Delicious', right: 'Ngon miệng' },
+        ];
+    return shuffleList(pool).slice(0, 5);
   }
 
   if (subject === 'science') {
-    return [
+    const pool: MatchPair[] = [
       { id: 's1', left: 'Phổi', right: 'Trao đổi khí (hô hấp)' },
       { id: 's2', left: 'Rễ cây', right: 'Hút nước và muối khoáng' },
       { id: 's3', left: 'Quang hợp', right: 'Cây xanh tạo chất hữu cơ' },
       { id: 's4', left: 'Nhựa khô', right: 'Vật liệu cách điện' },
       { id: 's5', left: 'Mặt Trời', right: 'Nguồn sáng tự nhiên' },
+      { id: 's6', left: 'Tim', right: 'Co bóp đẩy máu tuần hoàn' },
+      { id: 's7', left: 'Bay hơi', right: 'Lỏng chuyển sang hơi' },
+      { id: 's8', left: 'Khí ni-tơ', right: 'Chiếm ~78% không khí' },
+      { id: 's9', left: 'Chất bột đường', right: 'Cung cấp năng lượng chính' },
+      { id: 's10', left: 'Gió & Mặt Trời', right: 'Năng lượng sạch tái tạo' },
     ];
+    return shuffleList(pool).slice(0, 5);
   }
 
   if (subject === 'history') {
-    return [
+    const pool: MatchPair[] = [
       { id: 'h1', left: 'Năm 40', right: 'Khởi nghĩa Hai Bà Trưng' },
       { id: 'h2', left: 'Năm 938', right: 'Ngô Quyền thắng Bạch Đằng' },
       { id: 'h3', left: 'Năm 1010', right: 'Lý Thái Tổ dời đô Thăng Long' },
       { id: 'h4', left: 'Năm 1789', right: 'Quang Trung đại phá quân Thanh' },
       { id: 'h5', left: '30/4/1975', right: 'Giải phóng miền Nam' },
+      { id: 'h6', left: 'Năm 968', right: 'Đinh Bộ Lĩnh thống nhất đất nước' },
+      { id: 'h7', left: 'Năm 1911', right: 'Bác Hồ ra đi tìm đường cứu nước' },
+      { id: 'h8', left: '2/9/1945', right: 'Đọc Tuyên ngôn Độc lập' },
+      { id: 'h9', left: 'Năm 1954', right: 'Chiến thắng Điện Biên Phủ' },
+      { id: 'h10', left: 'Nhà Trần', right: 'Hội nghị Diên Hồng' },
     ];
+    return shuffleList(pool).slice(0, 5);
   }
 
   if (subject === 'geography') {
-    return [
+    const pool: MatchPair[] = [
       { id: 'g1', left: 'Phan-xi-păng', right: 'Đỉnh núi cao nhất Việt Nam' },
       { id: 'g2', left: 'Tây Nguyên', right: 'Vùng đất đỏ ba-zan trồng cà phê' },
       { id: 'g3', left: 'Đồng bằng Nam Bộ', right: 'Vựa lúa lớn nhất cả nước' },
       { id: 'g4', left: 'Hà Nội', right: 'Thủ đô Việt Nam' },
       { id: 'g5', left: 'Hoàng Sa, Trường Sa', right: 'Hai quần đảo xa bờ Việt Nam' },
+      { id: 'g6', left: 'Đông Nam Á', right: 'Khu vực của Việt Nam' },
+      { id: 'g7', left: 'Châu Á', right: 'Châu lục rộng và đông dân nhất' },
+      { id: 'g8', left: 'Thái Bình Dương', right: 'Đại dương lớn nhất Trái Đất' },
+      { id: 'g9', left: 'Sông Hồng', right: 'Bồi đắp Đồng bằng Bắc Bộ' },
+      { id: 'g10', left: 'Gió mùa Đông Bắc', right: 'Gây mùa đông lạnh miền Bắc' },
     ];
+    return shuffleList(pool).slice(0, 5);
   }
 
-  // 'all' - Tổng hợp các môn của lớp
+  // 'all' - Tổng hợp ngẫu nhiên từ các môn của lớp
   const subjects = getSubjectsForGrade(grade);
   const mixed: MatchPair[] = [];
   for (const s of subjects) {
     const subPairs = getMatchPairs(grade, s.id);
-    if (subPairs[0]) {
+    for (const pair of subPairs.slice(0, 2)) {
       mixed.push({
-        ...subPairs[0],
-        id: `${s.id}-${subPairs[0].id}`,
+        ...pair,
+        id: `${s.id}-${pair.id}`,
       });
     }
   }
-  return mixed.slice(0, 5);
+  return shuffleList(mixed).slice(0, 5);
 }
 
 export function getFillBlankItems(
@@ -401,9 +458,10 @@ export function getFillBlankItems(
 
   if (subject === 'all') {
     const subjects = getSubjectsForGrade(grade);
-    return subjects.flatMap((s) => bySubject[s.id].slice(0, 1));
+    const pool = subjects.flatMap((s) => bySubject[s.id]);
+    return shuffleList(pool).slice(0, 6);
   }
-  return bySubject[subject];
+  return shuffleList(bySubject[subject]).slice(0, 6);
 }
 
 export function getDragDropItems(
@@ -437,6 +495,20 @@ export function getDragDropItems(
         correctOrder: ['Em', 'chăm chỉ', 'học bài', 'mỗi ngày'],
         explanation: 'Câu hoàn chỉnh gồm Chủ ngữ ("Em") + Vị ngữ ("chăm chỉ học bài mỗi ngày").',
       },
+      {
+        id: 'dd-v2',
+        prompt: 'Xếp các bước viết một đoạn văn ngắn:',
+        slots: ['Viết câu kết', 'Tìm ý chính', 'Viết câu mở đoạn'],
+        correctOrder: ['Tìm ý chính', 'Viết câu mở đoạn', 'Viết câu kết'],
+        explanation: 'Ta cần tìm ý trước, sau đó viết câu mở đoạn rồi kết đoạn.',
+      },
+      {
+        id: 'dd-v3',
+        prompt: 'Xếp các thẻ từ thành câu tục ngữ đúng:',
+        slots: ['thầy', 'Mày', 'tày', 'Không', 'đố', 'làm nên'],
+        correctOrder: ['Không', 'thầy', 'đố', 'mày', 'làm nên'],
+        explanation: 'Tục ngữ: "Không thầy đố mày làm nên".',
+      },
     ],
     english: [
       {
@@ -462,6 +534,20 @@ export function getDragDropItems(
         correctOrder: ['Nước bay hơi', 'Ngưng tụ thành mây', 'Mưa rơi xuống đất'],
         explanation: 'Nước bay hơi lên cao, ngưng tụ thành mây rồi tạo thành mưa rơi xuống.',
       },
+      {
+        id: 'dd-s2',
+        prompt: 'Xếp đúng thứ tự chuỗi thức ăn tự nhiên:',
+        slots: ['Cáo', 'Cỏ xanh', 'Thỏ'],
+        correctOrder: ['Cỏ xanh', 'Thỏ', 'Cáo'],
+        explanation: 'Cỏ xanh là thức ăn của Thỏ, Thỏ là thức ăn của Cáo.',
+      },
+      {
+        id: 'dd-s3',
+        prompt: 'Xếp quá trình phát triển của cây có hoa:',
+        slots: ['Ra hoa kết quả', 'Hạt nảy mầm', 'Cây con lớn lên'],
+        correctOrder: ['Hạt nảy mầm', 'Cây con lớn lên', 'Ra hoa kết quả'],
+        explanation: 'Hạt nảy mầm → Cây con lớn lên → Ra hoa kết quả.',
+      },
     ],
     history: [
       {
@@ -470,6 +556,13 @@ export function getDragDropItems(
         slots: ['Ngô Quyền (938)', 'Hai Bà Trưng (40)', 'Lý Thái Tổ dời đô (1010)'],
         correctOrder: ['Hai Bà Trưng (40)', 'Ngô Quyền (938)', 'Lý Thái Tổ dời đô (1010)'],
         explanation: 'Năm 40 → Năm 938 → Năm 1010.',
+      },
+      {
+        id: 'dd-h2',
+        prompt: 'Xếp các mốc lịch sử cận đại theo thứ tự:',
+        slots: ['Điện Biên Phủ (1954)', 'Tìm đường cứu nước (1911)', 'Quốc khánh (1945)'],
+        correctOrder: ['Tìm đường cứu nước (1911)', 'Quốc khánh (1945)', 'Điện Biên Phủ (1954)'],
+        explanation: '1911 → 1945 → 1954.',
       },
     ],
     geography: [
@@ -480,14 +573,22 @@ export function getDragDropItems(
         correctOrder: ['Bắc Bộ', 'Trung Bộ', 'Nam Bộ'],
         explanation: 'Theo bản đồ Việt Nam từ Bắc vào Nam: Bắc Bộ → Trung Bộ → Nam Bộ.',
       },
+      {
+        id: 'dd-g2',
+        prompt: 'Xếp các thành phố từ Bắc vào Nam:',
+        slots: ['TP. Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng'],
+        correctOrder: ['Hà Nội', 'Đà Nẵng', 'TP. Hồ Chí Minh'],
+        explanation: 'Hà Nội (miền Bắc) → Đà Nẵng (miền Trung) → TP. Hồ Chí Minh (miền Nam).',
+      },
     ],
   };
 
   if (subject === 'all') {
     const subjects = getSubjectsForGrade(grade);
-    return subjects.flatMap((s) => bySubject[s.id].slice(0, 1));
+    const pool = subjects.flatMap((s) => bySubject[s.id]);
+    return shuffleList(pool).slice(0, 5);
   }
-  return bySubject[subject];
+  return shuffleList(bySubject[subject]).slice(0, 5);
 }
 
 export function getQuizItems(
@@ -526,6 +627,20 @@ export function getQuizItems(
         answer: '3 cạnh',
         explanation: 'Hình tam giác luôn có 3 cạnh và 3 góc.',
       },
+      {
+        id: 'qz-m5',
+        question: `1 giờ có bao nhiêu phút?`,
+        options: ['30 phút', '45 phút', '60 phút', '100 phút'],
+        answer: '60 phút',
+        explanation: '1 giờ = 60 phút.',
+      },
+      {
+        id: 'qz-m6',
+        question: `Tính: ${gradeNum * 6 + 15} - ${gradeNum * 2 + 5} = ?`,
+        options: [`${gradeNum * 4 + 10}`, `${gradeNum * 4 + 8}`, `${gradeNum * 4 + 12}`, `${gradeNum * 4 + 5}`],
+        answer: `${gradeNum * 4 + 10}`,
+        explanation: `${gradeNum * 6 + 15} - ${gradeNum * 2 + 5} = ${gradeNum * 4 + 10}.`,
+      },
     ],
     vietnamese: [
       {
@@ -548,6 +663,20 @@ export function getQuizItems(
         options: ['So sánh', 'Nhân hóa', 'Điệp ngữ', 'Nói quá'],
         answer: 'So sánh',
         explanation: 'Có từ so sánh "như" kết nối hai sự vật.',
+      },
+      {
+        id: 'qz-v4',
+        question: 'Từ đồng nghĩa với "siêng năng" là gì?',
+        options: ['Chăm chỉ', 'Lười biếng', 'Vội vàng', 'Chậm chạp'],
+        answer: 'Chăm chỉ',
+        explanation: 'Siêng năng và chăm chỉ có nghĩa giống nhau.',
+      },
+      {
+        id: 'qz-v5',
+        question: 'Cuối câu hỏi ta dùng dấu câu nào?',
+        options: ['Dấu chấm hỏi (?)', 'Dấu chấm (.)', 'Dấu phẩy (,)', 'Dấu chấm than (!)'],
+        answer: 'Dấu chấm hỏi (?)',
+        explanation: 'Câu hỏi kết thúc bằng dấu chấm hỏi (?).',
       },
     ],
     english: [
@@ -572,6 +701,20 @@ export function getQuizItems(
         answer: 'Yellow',
         explanation: 'Quả chuối chín có màu vàng ("Yellow").',
       },
+      {
+        id: 'qz-e4',
+        question: 'Which day comes after Monday?',
+        options: ['Tuesday', 'Sunday', 'Friday', 'Saturday'],
+        answer: 'Tuesday',
+        explanation: 'Sau Thứ Hai (Monday) là Thứ Ba (Tuesday).',
+      },
+      {
+        id: 'qz-e5',
+        question: 'What is the opposite of "Big"?',
+        options: ['Small', 'Tall', 'Long', 'Fast'],
+        answer: 'Small',
+        explanation: '"Big" (to) trái nghĩa với "Small" (nhỏ).',
+      },
     ],
     science: [
       {
@@ -587,6 +730,20 @@ export function getQuizItems(
         options: ['Chất rắn', 'Chất lỏng', 'Chất khí', 'Chân không'],
         answer: 'Chân không',
         explanation: 'Âm thanh cần môi trường vật chất để truyền đi, không truyền qua chân không.',
+      },
+      {
+        id: 'qz-s3',
+        question: 'Khí nào chiếm tỉ lệ nhiều nhất trong không khí?',
+        options: ['Khí ni-tơ', 'Khí ô-xi', 'Khí các-bô-níc', 'Hơi nước'],
+        answer: 'Khí ni-tơ',
+        explanation: 'Không khí gồm khoảng 78% khí ni-tơ và 21% khí ô-xi.',
+      },
+      {
+        id: 'qz-s4',
+        question: 'Vật liệu nào cách điện an toàn?',
+        options: ['Nhựa khô', 'Đồng', 'Sắt', 'Nhôm'],
+        answer: 'Nhựa khô',
+        explanation: 'Nhựa khô không dẫn điện nên dùng làm vỏ bọc dây điện.',
       },
     ],
     history: [
@@ -604,6 +761,13 @@ export function getQuizItems(
         answer: '1954',
         explanation: 'Ngày 7/5/1954, quân dân ta giành toàn thắng tại Điện Biên Phủ.',
       },
+      {
+        id: 'qz-h3',
+        question: 'Ai là người chỉ huy trận Bạch Đằng năm 938?',
+        options: ['Ngô Quyền', 'Đinh Bộ Lĩnh', 'Lê Lợi', 'Quang Trung'],
+        answer: 'Ngô Quyền',
+        explanation: 'Ngô Quyền đánh thắng quân Nam Hán trên sông Bạch Đằng năm 938.',
+      },
     ],
     geography: [
       {
@@ -620,14 +784,22 @@ export function getQuizItems(
         answer: 'Thái Bình Dương',
         explanation: 'Thái Bình Dương là đại dương có diện tích lớn nhất Trái Đất.',
       },
+      {
+        id: 'qz-g3',
+        question: 'Đỉnh núi nào cao nhất Việt Nam?',
+        options: ['Phan-xi-păng', 'Ngọc Linh', 'Bà Đen', 'Lang Biang'],
+        answer: 'Phan-xi-păng',
+        explanation: 'Đỉnh Phan-xi-păng cao 3.143m thuộc dãy Hoàng Liên Sơn.',
+      },
     ],
   };
 
   if (subject === 'all') {
     const subjects = getSubjectsForGrade(grade);
-    return subjects.flatMap((s) => bySubject[s.id]);
+    const pool = subjects.flatMap((s) => bySubject[s.id]);
+    return shuffleList(pool).slice(0, 8);
   }
-  return bySubject[subject];
+  return shuffleList(bySubject[subject]);
 }
 
 export function getVocabGuessItems(
@@ -640,15 +812,27 @@ export function getVocabGuessItems(
     { id: 'vg-e3', clue: '📘 Quyển sách (Tiếng Anh, 4 chữ cái)', word: 'BOOK', hint: 'Bắt đầu bằng chữ B' },
     { id: 'vg-e4', clue: '☀️ Mặt Trời (Tiếng Anh, 3 chữ cái)', word: 'SUN', hint: 'Bắt đầu bằng chữ S' },
     { id: 'vg-e5', clue: '🏫 Trường học (Tiếng Anh, 6 chữ cái)', word: 'SCHOOL', hint: 'Bắt đầu bằng chữ S' },
+    { id: 'vg-e6', clue: '🐶 Con chó (Tiếng Anh, 3 chữ cái)', word: 'DOG', hint: 'Bắt đầu bằng chữ D' },
+    { id: 'vg-e7', clue: '🌊 Nước (Tiếng Anh, 5 chữ cái)', word: 'WATER', hint: 'Bắt đầu bằng chữ W' },
+    { id: 'vg-e8', clue: '🌳 Cái cây (Tiếng Anh, 4 chữ cái)', word: 'TREE', hint: 'Bắt đầu bằng chữ T' },
+    { id: 'vg-e9', clue: '🐟 Con cá (Tiếng Anh, 4 chữ cái)', word: 'FISH', hint: 'Bắt đầu bằng chữ F' },
+    { id: 'vg-e10', clue: '⭐ Ngôi sao (Tiếng Anh, 4 chữ cái)', word: 'STAR', hint: 'Bắt đầu bằng chữ S' },
+    { id: 'vg-e11', clue: '🐦 Con chim (Tiếng Anh, 4 chữ cái)', word: 'BIRD', hint: 'Bắt đầu bằng chữ B' },
+    { id: 'vg-e12', clue: '🏠 Ngôi nhà (Tiếng Anh, 5 chữ cái)', word: 'HOUSE', hint: 'Bắt đầu bằng chữ H' },
   ];
 
   const vietItems: VocabGuessItem[] = [
-    { id: 'vg-v1', clue: 'Từ chỉ đức tính tốt: Kiên trì, chịu khó học tập', word: 'CHAMCHI', hint: '2 tiếng: CHĂM CHỈ (viết liền không dấu)' },
+    { id: 'vg-v1', clue: 'Đức tính tốt: Kiên trì, chịu khó học tập', word: 'CHAMCHI', hint: '2 tiếng: CHĂM CHỈ (viết liền không dấu)' },
     { id: 'vg-v2', clue: 'Thủ đô của nước Việt Nam', word: 'HANOI', hint: 'HÀ NỘI (viết liền không dấu)' },
     { id: 'vg-v3', clue: 'Ngôi sao chiếu sáng vào ban ngày', word: 'MATTROI', hint: 'MẶT TRỜI (viết liền không dấu)' },
+    { id: 'vg-v4', clue: 'Bộ phận của cây hút nước từ đất', word: 'RECAY', hint: 'RỄ CÂY (viết liền không dấu)' },
+    { id: 'vg-v5', clue: 'Nơi các bạn nhỏ đến học mỗi ngày', word: 'TRUONGHOC', hint: 'TRƯỜNG HỌC (viết liền không dấu)' },
+    { id: 'vg-v6', clue: 'Đức tính không sợ khó khăn, nguy hiểm', word: 'DUNGCAM', hint: 'DŨNG CẢM (viết liền không dấu)' },
+    { id: 'vg-v7', clue: 'Loại quả màu đỏ, có nhiều hạt nhỏ bên ngoài', word: 'DAUTAY', hint: 'DÂU TÂY (viết liền không dấu)' },
+    { id: 'vg-v8', clue: 'Mùa nóng nhất trong năm, học sinh được nghỉ học', word: 'MUAHE', hint: 'MÙA HÈ (viết liền không dấu)' },
   ];
 
-  if (subject === 'english') return englishItems;
-  if (subject === 'all') return [...englishItems.slice(0, 3), ...vietItems.slice(0, 2)];
-  return vietItems;
+  if (subject === 'english') return shuffleList(englishItems).slice(0, 5);
+  if (subject === 'all') return shuffleList([...englishItems, ...vietItems]).slice(0, 5);
+  return shuffleList(vietItems).slice(0, 5);
 }

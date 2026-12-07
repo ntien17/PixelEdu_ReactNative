@@ -14,6 +14,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GradeCard from '../../components/curriculum/GradeCard';
+import LeaderboardModal from '../../components/leaderboard/LeaderboardModal';
+import GamificationCard from '../../components/ui/GamificationCard';
 import { evaluatePixelBadges } from '../../constants/badges';
 import { GRADES, type GradeConfig, type GradeName } from '../../constants/curriculum';
 import {
@@ -28,7 +30,14 @@ import {
 } from '../../constants/theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { getLessons, type Lesson } from '../../services/lessonService';
-import { getMyProgress, type UserProgress } from '../../services/progressService';
+import { getMyGameScores } from '../../services/gameService';
+import { getProfile, type UserProfile } from '../../services/authService';
+import {
+  getMyProgress,
+  getProgressSummary,
+  type ProgressSummary,
+  type UserProgress,
+} from '../../services/progressService';
 
 export default function HomeScreen() {
   const { session, logout } = useAuth();
@@ -36,6 +45,10 @@ export default function HomeScreen() {
 
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [progress, setProgress] = useState<UserProgress[]>([]);
+  const [summary, setSummary] = useState<ProgressSummary | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [gamePoints, setGamePoints] = useState(0);
+  const [leaderboardVisible, setLeaderboardVisible] = useState(false);
   const [selectedGrade, setSelectedGrade] = useState<GradeName>(
     (session?.user?.user_metadata?.grade as GradeName) || 'Lớp 1',
   );
@@ -46,12 +59,18 @@ export default function HomeScreen() {
   const loadData = useCallback(async () => {
     try {
       setError('');
-      const [lessonsData, progressData] = await Promise.all([
+      const [lessonsData, progressData, gameScoreData, summaryData, profileData] = await Promise.all([
         getLessons(),
         getMyProgress().catch(() => [] as UserProgress[]),
+        getMyGameScores().catch(() => ({ scores: [], totalBestScore: 0 })),
+        getProgressSummary().catch(() => null),
+        getProfile().catch(() => null),
       ]);
       setLessons(lessonsData);
       setProgress(progressData);
+      setGamePoints(gameScoreData.totalBestScore || 0);
+      setSummary(summaryData);
+      setProfile(profileData);
     } catch (err: any) {
       console.error('HomeScreen loadData error:', err);
       setError(err?.message || 'Không thể tải dữ liệu học tập.');
@@ -99,18 +118,35 @@ export default function HomeScreen() {
 
   const stats = useMemo(() => {
     const completedLessons = progress.filter((item) => item.completed).length;
-    const totalCorrect = progress.reduce((sum, item) => sum + (item.correctAnswers || 0), 0);
+    const totalScore = progress.reduce(
+      (sum, item) => sum + (item.score ?? item.correctAnswers ?? 0),
+      0,
+    );
     const totalQuestions = progress.reduce((sum, item) => sum + (item.totalQuestions || 0), 0);
     const totalXP = progress.reduce((sum, item) => sum + (item.xpEarned || 0), 0);
     const accuracy =
-      totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+      totalQuestions > 0 ? Math.round((totalScore / totalQuestions) * 100) : 0;
     const badges = evaluatePixelBadges({
       totalXP,
       completedCount: completedLessons,
       accuracy,
     });
-    return { completedLessons, totalCorrect, totalXP, accuracy, badges };
+    return { completedLessons, totalScore, totalXP, accuracy, badges };
   }, [progress]);
+
+  const studentName = useMemo(() => {
+    const meta = session?.user?.user_metadata;
+    const raw =
+      profile?.nickname ||
+      profile?.fullName ||
+      meta?.nickname ||
+      meta?.full_name ||
+      '';
+    return typeof raw === 'string' && raw.trim() ? raw.trim() : 'bé';
+  }, [profile, session]);
+
+  const studentAvatar =
+    profile?.avatar || session?.user?.user_metadata?.avatar || '🐷';
 
   const cardWidth = width >= 960 ? '18.5%' : width >= 640 ? '31.5%' : '48%';
 
@@ -135,32 +171,93 @@ export default function HomeScreen() {
                 source={require('../../../assets/images/logo.jpg')}
                 style={styles.logo}
               />
-              <View>
-                <Text style={styles.welcome}>Xin chào bé! 👋</Text>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={styles.welcome} numberOfLines={1}>
+                  Xin chào, {studentAvatar} {studentName}! 👋
+                </Text>
                 <Text style={styles.appName}>PixelEdu 🎮</Text>
               </View>
             </View>
 
-            <Pressable
-              style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
-              onPress={() => void handleLogout()}
-              accessibilityRole="button"
-              accessibilityLabel="Đăng xuất"
-            >
-              <Text style={styles.logoutText}>↪</Text>
-            </Pressable>
+            <View style={styles.headerRight}>
+              <Pressable
+                onPress={() => router.push('/(tabs)/progress')}
+                accessibilityRole="button"
+                accessibilityLabel="Xem danh hiệu"
+                style={({ pressed }) => [
+                  styles.rankHeaderPill,
+                  {
+                    backgroundColor: ACCENT_THEMES[stats.badges.currentRank.colorKey].badgeBg,
+                    borderColor: ACCENT_THEMES[stats.badges.currentRank.colorKey].border,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.rankHeaderText,
+                    { color: ACCENT_THEMES[stats.badges.currentRank.colorKey].text },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {stats.badges.currentRank.icon} {stats.badges.currentRank.title}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
+                onPress={() => void handleLogout()}
+                accessibilityRole="button"
+                accessibilityLabel="Đăng xuất"
+              >
+                <Text style={styles.logoutText}>↪</Text>
+              </Pressable>
+            </View>
           </View>
 
           {/* WELCOME CARD */}
           <View style={styles.welcomeCard}>
             <View style={styles.welcomeTextWrap}>
-              <Text style={styles.welcomeTitle}>Hôm nay bé học gì? 🌸</Text>
+              <Text style={styles.welcomeTitle}>Hôm nay {studentName} học gì? 🌸</Text>
               <Text style={styles.welcomeDescription}>
                 Chọn lớp học bên dưới để khám phá các môn học và tích lũy XP nhé!
               </Text>
             </View>
             <Text style={styles.mascot}>🎓</Text>
           </View>
+
+          <GamificationCard summary={summary} />
+
+          {/* SMART SUGGESTION BANNER */}
+          <Pressable
+            onPress={() => {
+              if (summary?.dailyGoal?.reached) {
+                router.push('/(tabs)/games');
+              } else {
+                router.push({
+                  pathname: '/(tabs)/lessons',
+                  params: { grade: selectedGrade },
+                });
+              }
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.suggestionBanner,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.suggestionIcon}>
+              {summary?.dailyGoal?.reached ? '🎉' : '💡'}
+            </Text>
+            <Text style={styles.suggestionText}>
+              {summary?.dailyGoal?.reached
+                ? 'Tuyệt vời! Bé đã đạt mục tiêu hôm nay — thử thách Pixel Trò Chơi nhé!'
+                : `Gợi ý hôm nay: Làm thêm ${Math.max(1, (summary?.dailyGoal?.target ?? 2) - (summary?.dailyGoal?.completed ?? 0))} bài ${selectedGrade} để giữ chuỗi ngày học!`}
+            </Text>
+            <Text style={styles.suggestionCta}>
+              {summary?.dailyGoal?.reached ? 'Chơi ›' : 'Học ngay ›'}
+            </Text>
+          </Pressable>
 
           {/* PIXEL GAMES SHORTCUT */}
           <Pressable
@@ -229,12 +326,20 @@ export default function HomeScreen() {
           <View style={styles.achievementCard}>
             <View style={styles.achievementHeader}>
               <Text style={styles.achievementTitle}>🏆 Bảng thành tích của bạn</Text>
-              <Pressable
-                onPress={() => router.push('/(tabs)/progress')}
-                accessibilityRole="button"
-              >
-                <Text style={styles.achievementLink}>Chi tiết ›</Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: SPACING.md, alignItems: 'center' }}>
+                <Pressable
+                  onPress={() => setLeaderboardVisible(true)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.achievementLink}>🏅 Xếp hạng</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push('/(tabs)/progress')}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.achievementLink}>Chi tiết ›</Text>
+                </Pressable>
+              </View>
             </View>
 
             <View style={styles.statsRow}>
@@ -243,15 +348,7 @@ export default function HomeScreen() {
                 <Text style={[styles.statValue, { color: COLORS.secondaryText }]}>
                   {stats.completedLessons}
                 </Text>
-                <Text style={styles.statLabel}>Bài đã hoàn thành</Text>
-              </View>
-
-              <View style={[styles.statCard, { backgroundColor: COLORS.successLight }]}>
-                <Text style={styles.statIcon}>✅</Text>
-                <Text style={[styles.statValue, { color: COLORS.successText }]}>
-                  {stats.totalCorrect}
-                </Text>
-                <Text style={styles.statLabel}>Câu trả lời đúng</Text>
+                <Text style={styles.statLabel}>Bài hoàn thành</Text>
               </View>
 
               <View style={[styles.statCard, { backgroundColor: COLORS.warningLight }]}>
@@ -259,7 +356,15 @@ export default function HomeScreen() {
                 <Text style={[styles.statValue, { color: COLORS.warningText }]}>
                   {stats.totalXP}
                 </Text>
-                <Text style={styles.statLabel}>Tổng điểm XP</Text>
+                <Text style={styles.statLabel}>XP Bài học</Text>
+              </View>
+
+              <View style={[styles.statCard, { backgroundColor: COLORS.infoLight }]}>
+                <Text style={styles.statIcon}>🎮</Text>
+                <Text style={[styles.statValue, { color: COLORS.infoText }]}>
+                  {gamePoints}
+                </Text>
+                <Text style={styles.statLabel}>Điểm Trò chơi</Text>
               </View>
             </View>
 
@@ -293,6 +398,12 @@ export default function HomeScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <LeaderboardModal
+        visible={leaderboardVisible}
+        initialTab="lessons"
+        onClose={() => setLeaderboardVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -316,11 +427,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: SPACING.lg,
+    gap: SPACING.sm,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
+    flex: 1,
+    minWidth: 0,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    flexShrink: 0,
+  },
+  rankHeaderPill: {
+    maxWidth: 165,
+    borderRadius: BORDER_RADIUS.pill,
+    borderWidth: BORDERS.thin,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+  },
+  rankHeaderText: {
+    ...TYPOGRAPHY.caption,
+    fontWeight: '800',
+  },
+  suggestionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.infoLight,
+    borderWidth: BORDERS.thin,
+    borderColor: ACCENT_THEMES.blue.border,
+    borderRadius: BORDER_RADIUS.lg,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    marginBottom: SPACING.lg,
+  },
+  suggestionIcon: {
+    fontSize: 18,
+  },
+  suggestionText: {
+    flex: 1,
+    ...TYPOGRAPHY.caption,
+    color: COLORS.infoText,
+    fontWeight: '600',
+  },
+  suggestionCta: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textBrand,
+    fontWeight: '800',
   },
   logo: {
     width: TOUCH_TARGETS.comfortable,
