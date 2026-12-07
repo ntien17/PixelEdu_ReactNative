@@ -18,9 +18,14 @@
               Tiếp nhận báo lỗi kèm ảnh chụp màn hình và giải đáp thắc mắc cho học sinh.
             </p>
           </div>
-          <a href="/support<%= selectedUserId ? '?userId=' + encodeURIComponent(selectedUserId) : '' %>" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-arrow-clockwise me-1"></i> Làm mới
-          </a>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-success-subtle text-success border border-success-subtle" id="autoSyncBadge">
+              ● Tự động cập nhật (5s)
+            </span>
+            <a href="/support<%= selectedUserId ? '?userId=' + encodeURIComponent(selectedUserId) : '' %>" class="btn btn-outline-primary btn-sm">
+              <i class="bi bi-arrow-clockwise me-1"></i> Làm mới
+            </a>
+          </div>
         </div>
       </div>
 
@@ -33,9 +38,10 @@
         <div class="col-12 col-lg-4">
           <div class="px-card h-100">
             <h5 class="fw-bold mb-3">
-              Học sinh liên hệ (<%= conversations.length %>)
+              Học sinh liên hệ (<span id="convCountBadge"><%= conversations.length %></span>)
             </h5>
 
+            <div id="convListContainer">
             <% if (conversations.length === 0) { %>
               <div class="text-center text-muted py-5">
                 <i class="bi bi-inbox fs-1 d-block mb-2"></i>
@@ -75,6 +81,7 @@
                 <% }) %>
               </div>
             <% } %>
+            </div>
           </div>
         </div>
 
@@ -241,6 +248,124 @@
         window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
       }
     };
+
+    // Tự động reload danh sách hội thoại & tin nhắn mỗi 5 giây
+    const selectedUserId = <%- JSON.stringify(selectedUserId || '') %>;
+    let lastMsgSignature = '';
+    if (box) {
+      lastMsgSignature = String(box.querySelectorAll('.d-flex.mb-3').length);
+    }
+
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderConversations(conversations) {
+      const badge = document.getElementById('convCountBadge');
+      const container = document.getElementById('convListContainer');
+      if (badge) badge.textContent = String(conversations.length);
+      if (!container) return;
+
+      if (!conversations.length) {
+        container.innerHTML =
+          '<div class="text-center text-muted py-5"><i class="bi bi-inbox fs-1 d-block mb-2"></i>Chưa có tin nhắn hỗ trợ nào.</div>';
+        return;
+      }
+
+      const itemsHtml = conversations
+        .map((conv) => {
+          const isActive = conv.userId === selectedUserId;
+          const student = conv.student || {};
+          const unreadHtml =
+            conv.unreadCount > 0
+              ? `<span class="badge bg-danger rounded-pill">${conv.unreadCount}</span>`
+              : '';
+          const emailPart = student.email ? ` • ${esc(student.email)}` : '';
+          const prefix = conv.lastSenderRole === 'admin' ? '<strong>Bạn:</strong> ' : '';
+          return `
+            <a href="/support?userId=${encodeURIComponent(conv.userId)}"
+               class="list-group-item list-group-item-action rounded mb-2 border ${isActive ? 'active' : ''}">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <div class="d-flex align-items-center gap-2" style="min-width:0">
+                  <span class="fs-4">${esc(student.avatar || '🐷')}</span>
+                  <div style="min-width:0">
+                    <div class="fw-bold text-truncate">${esc(student.displayName || 'Học sinh')}</div>
+                    <div class="small ${isActive ? 'text-white-50' : 'text-muted'}">
+                      ${esc(student.grade || '')}${emailPart}
+                    </div>
+                  </div>
+                </div>
+                ${unreadHtml}
+              </div>
+              <div class="small mt-2 text-truncate ${isActive ? 'text-white' : 'text-secondary'}">
+                ${prefix}${esc(conv.lastMessage)}
+              </div>
+            </a>`;
+        })
+        .join('');
+
+      container.innerHTML = `<div class="list-group list-group-flush">${itemsHtml}</div>`;
+    }
+
+    function renderMessages(detail) {
+      if (!box || !detail) return;
+      const msgs = detail.messages || [];
+      const sig = msgs.length + ':' + (msgs[msgs.length - 1]?.id || '');
+      if (sig === lastMsgSignature) return;
+      lastMsgSignature = sig;
+
+      if (!msgs.length) {
+        box.innerHTML = '<div class="text-center text-muted py-4">Chưa có tin nhắn nào.</div>';
+        return;
+      }
+
+      const studentName = detail.student?.displayName || 'Học sinh';
+      box.innerHTML = msgs
+        .map((msg) => {
+          const isAdmin = msg.senderRole === 'admin';
+          const timeStr = new Date(msg.createdAt).toLocaleString('vi-VN');
+          const msgHtml = msg.message
+            ? `<div style="white-space:pre-wrap;word-break:break-word;">${esc(msg.message)}</div>`
+            : '';
+          const imgHtml = msg.imageUrl
+            ? `<div class="mt-2"><img src="${esc(msg.imageUrl)}" alt="Ảnh chụp màn hình" class="img-fluid rounded border support-screenshot-thumb" style="max-height:240px;cursor:pointer;background:#fff;" onclick="openScreenshotPreview(this.src)" /></div>`
+            : '';
+          return `
+            <div class="d-flex mb-3 ${isAdmin ? 'justify-content-end' : 'justify-content-start'}">
+              <div class="p-3 rounded-3 shadow-sm" style="max-width:78%; ${isAdmin ? 'background:#2563EB;color:#fff;' : 'background:#F3F4F6;color:#111827;'}">
+                <div class="small fw-bold mb-1" style="opacity:0.85">
+                  ${isAdmin ? '🛡️ Admin' : esc(studentName)} • ${esc(timeStr)}
+                </div>
+                ${msgHtml}
+                ${imgHtml}
+              </div>
+            </div>`;
+        })
+        .join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    setInterval(async function () {
+      try {
+        const url = selectedUserId
+          ? '/support/api/poll?userId=' + encodeURIComponent(selectedUserId)
+          : '/support/api/poll';
+        const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!resp.ok) return;
+        const json = await resp.json();
+        if (!json?.success || !json.data) return;
+        renderConversations(json.data.conversations || []);
+        if (selectedUserId && json.data.selectedConversation) {
+          renderMessages(json.data.selectedConversation);
+        }
+      } catch (_err) {
+        // Bỏ qua lỗi mạng tạm thời khi poll
+      }
+    }, 5000);
   })();
 </script>
 

@@ -51,6 +51,44 @@ exports.index = async (req, res) => {
   }
 };
 
+exports.poll = async (req, res) => {
+  try {
+    const headers = authHeaders(req);
+    const convRes = await api.get("/admin/support/conversations", { headers });
+    const conversations = convRes.data?.data || [];
+
+    const requestedUserId =
+      typeof req.query.userId === "string" && req.query.userId.trim()
+        ? req.query.userId.trim()
+        : "";
+
+    let selectedConversation = null;
+    if (requestedUserId) {
+      const detailRes = await api.get(
+        `/admin/support/conversations/${encodeURIComponent(requestedUserId)}`,
+        { headers },
+      );
+      selectedConversation = detailRes.data?.data || null;
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        conversations,
+        selectedConversation,
+      },
+    });
+  } catch (error) {
+    if (error.response?.status === 401) {
+      return res.status(401).json({ success: false, error: "Unauthorized" });
+    }
+    return res.status(500).json({
+      success: false,
+      error: error.response?.data?.error || "Poll failed",
+    });
+  }
+};
+
 exports.reply = async (req, res) => {
   const { userId } = req.params;
   try {
