@@ -14,6 +14,11 @@ const {
 // HÀM CHUYỂN DỮ LIỆU DB → API
 // ==========================================
 
+const extractLessonOrder = (title) => {
+  const match = String(title || "").trim().match(/^Bài\s+(\d+)\b/i);
+  return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+};
+
 const formatLesson = (row) => {
   const contentObj =
     row.content && typeof row.content === "object" && !Array.isArray(row.content)
@@ -105,6 +110,12 @@ exports.getAllLessons = async (req, res) => {
     }
 
     let lessons = (data || []).map(formatLesson);
+
+    lessons.sort((a, b) => {
+      const orderDiff = extractLessonOrder(a.title) - extractLessonOrder(b.title);
+      if (orderDiff !== 0) return orderDiff;
+      return Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0);
+    });
 
     if (section) {
       const targetSection = normalizeSectionId(section);
