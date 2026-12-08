@@ -19,17 +19,17 @@ const STAR_THRESHOLDS = {
 
 // Trần điểm tối đa hợp lệ cho mỗi lượt chơi theo từng gameId
 const GAME_SCORE_CAPS = {
-  // Arcade hồi năng lượng (+15% táo, +10% trả lời đúng câu hỏi) nên trần 1000 bảo vệ BXH mà không chặn bé chơi giỏi
+  // Arcade & Quiz dùng ngân hàng câu hỏi mở khóa toàn bộ nên đặt trần 1000
   pixel_runner: 1000,
   whack_a_mole: 1000,
-  mixed_challenge: 160,
-  match_words: 100,
-  fill_blank: 120,
-  drag_drop_cards: 150,
-  quick_hands: 160,
-  memory_flip: 100,
-  guess_vocab: 125,
-  quiz_battle: 160,
+  mixed_challenge: 1000,
+  match_words: 200,
+  fill_blank: 300,
+  drag_drop_cards: 300,
+  quick_hands: 1000,
+  memory_flip: 200,
+  guess_vocab: 300,
+  quiz_battle: 1000,
 };
 
 const VALID_GAME_IDS = Object.keys(GAME_SCORE_CAPS);

@@ -24,6 +24,7 @@ import { useAuth } from '../../contexts/AuthContext';
 interface PixelRunnerGameProps {
   grade: GradeName;
   subject: SubjectId | 'all';
+  externalQuestions?: QuizArcadeItem[];
   onComplete: (score: number, maxScore: number) => void;
 }
 
@@ -47,13 +48,20 @@ const FULL_ENERGY_BONUS = 20;
 export default function PixelRunnerGame({
   grade,
   subject,
+  externalQuestions,
   onComplete,
 }: PixelRunnerGameProps) {
   const { session } = useAuth();
   const { width: winWidth, height: winHeight } = useWindowDimensions();
   const avatar = session?.user?.user_metadata?.avatar || '🦊';
 
-  const quizPool = useMemo(() => getQuizItems(grade, subject), [grade, subject]);
+  const quizPool = useMemo(
+    () =>
+      externalQuestions && externalQuestions.length > 0
+        ? externalQuestions
+        : getQuizItems(grade, subject),
+    [externalQuestions, grade, subject],
+  );
 
   const [allowPortrait, setAllowPortrait] = useState(false);
   const [arenaSize, setArenaSize] = useState({ width: 720, height: 380 });

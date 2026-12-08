@@ -174,19 +174,39 @@ const attachUserUnlockStatus = async (lessons, userId) => {
 // Lấy tất cả bài học
 // ==========================================
 
+const fetchAllLessonsRows = async (selectCols, filters = {}) => {
+  const PAGE_SIZE = 1000;
+  let from = 0;
+  let all = [];
+
+  while (true) {
+    let query = supabase
+      .from("lessons")
+      .select(selectCols)
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (filters.grade) {
+      query = query.eq("grade", filters.grade);
+    }
+    if (filters.subjectId) {
+      query = query.eq("subject_id", filters.subjectId);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    const rows = data || [];
+    all = all.concat(rows);
+    if (rows.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+
+  return all;
+};
+
 exports.getCurriculum = async (req, res) => {
   try {
-    const { data, error } = await supabase
-      .from("lessons")
-      .select("id, grade, subject_id, unlocked");
-
-    if (error) {
-      console.error("Get curriculum error:", error);
-      return res.status(500).json({
-        success: false,
-        error: error.message,
-      });
-    }
+    const data = await fetchAllLessonsRows("id, grade, subject_id, unlocked");
 
     const grades = buildCurriculumTree(data || []);
 
@@ -199,7 +219,7 @@ exports.getCurriculum = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error(error);
+    console.error("Get curriculum error:", error);
     return res.status(500).json({
       success: false,
       error: "Không thể lấy cấu trúc chương trình học",
@@ -211,31 +231,10 @@ exports.getAllLessons = async (req, res) => {
   try {
     const { grade, subjectId, section } = req.query;
 
-    let query = supabase
-      .from("lessons")
-      .select("*")
-      .order("created_at", {
-        ascending: true,
-      });
-
-    if (grade) {
-      query = query.eq("grade", String(grade).trim());
-    }
-
-    if (subjectId) {
-      query = query.eq("subject_id", normalizeSubjectId(subjectId));
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.error("Get lessons error:", error);
-
-      return res.status(500).json({
-        success: false,
-        error: error.message,
-      });
-    }
+    const data = await fetchAllLessonsRows("*", {
+      grade: grade ? String(grade).trim() : undefined,
+      subjectId: subjectId ? normalizeSubjectId(subjectId) : undefined,
+    });
 
     let lessons = sortLessonsList((data || []).map(formatLesson));
     lessons = await attachUserUnlockStatus(lessons, req.user?.id);
@@ -250,7 +249,7 @@ exports.getAllLessons = async (req, res) => {
       data: lessons,
     });
   } catch (error) {
-    console.error(error);
+    console.error("Get lessons error:", error);
 
     return res.status(500).json({
       success: false,
