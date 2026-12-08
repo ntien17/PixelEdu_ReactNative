@@ -64,3 +64,56 @@ export const sendSupportMessage = async (payload: {
   }
   return result.data;
 };
+
+export const editSupportMessage = async (
+  messageId: string,
+  message: string,
+): Promise<SupportMessage> => {
+  const headers = await getAuthHeaders();
+  const response = await fetch(
+    `${API_URL}/support/messages/${encodeURIComponent(messageId)}`,
+    {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ message }),
+    },
+  );
+  const result = await response.json();
+  if (!response.ok) {
+    throwIfApiError(response, result, 'Không thể sửa tin nhắn');
+  }
+  return result.data;
+};
+
+export const recallSupportMessage = async (
+  messageId: string,
+): Promise<SupportMessage> => {
+  const headers = await getAuthHeaders();
+  const response = await fetch(
+    `${API_URL}/support/messages/${encodeURIComponent(messageId)}/recall`,
+    {
+      method: 'POST',
+      headers,
+    },
+  );
+  const result = await response.json();
+  if (!response.ok) {
+    throwIfApiError(response, result, 'Không thể thu hồi tin nhắn');
+  }
+  return result.data;
+};
+
+export const deleteSupportMessage = async (messageId: string): Promise<void> => {
+  const headers = await getAuthHeaders();
+  const response = await fetch(
+    `${API_URL}/support/messages/${encodeURIComponent(messageId)}`,
+    {
+      method: 'DELETE',
+      headers,
+    },
+  );
+  const result = await response.json();
+  if (!response.ok) {
+    throwIfApiError(response, result, 'Không thể xóa tin nhắn');
+  }
+};

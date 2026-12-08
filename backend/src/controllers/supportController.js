@@ -2,6 +2,7 @@ const supabase = require("../config/supabase");
 
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_IMAGE_DATA_LENGTH = 4 * 1024 * 1024; // ~3MB base64 data URL
+const RECALLED_TEXT = "🚫 Tin nhắn đã được thu hồi";
 
 function validateSupportPayload(body = {}) {
   const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -330,4 +331,167 @@ exports.sendAdminReply = async (req, res) => {
       error: "Không thể gửi phản hồi",
     });
   }
+};
+
+// ============================================================================
+// SỬA / THU HỒI / XÓA TIN NHẮN (STUDENT & ADMIN)
+// ============================================================================
+
+async function updateMessageText({ messageId, userId, isAdmin, newText }) {
+  const trimmed = typeof newText === "string" ? newText.trim() : "";
+  if (!trimmed) {
+    return { status: 400, error: "Nội dung tin nhắn không được để trống." };
+  }
+  if (trimmed.length > MAX_MESSAGE_LENGTH) {
+    return { status: 400, error: `Tin nhắn tối đa ${MAX_MESSAGE_LENGTH} ký tự.` };
+  }
+
+  const { data: existing, error: findErr } = await supabase
+    .from("support_messages")
+    .select("*")
+    .eq("id", messageId)
+    .single();
+
+  if (findErr || !existing) {
+    return { status: 404, error: "Không tìm thấy tin nhắn." };
+  }
+
+  if (!isAdmin && (existing.user_id !== userId || existing.sender_role !== "student")) {
+    return { status: 403, error: "Bạn chỉ có thể sửa tin nhắn của chính mình." };
+  }
+
+  if (existing.message === RECALLED_TEXT) {
+    return { status: 400, error: "Không thể sửa tin nhắn đã thu hồi." };
+  }
+
+  const { data: updated, error: updErr } = await supabase
+    .from("support_messages")
+    .update({ message: trimmed })
+    .eq("id", messageId)
+    .select("*")
+    .single();
+
+  if (updErr) {
+    return { status: 500, error: updErr.message };
+  }
+
+  return { status: 200, data: formatSupportMessage(updated) };
+}
+
+async function recallMessageById({ messageId, userId, isAdmin }) {
+  const { data: existing, error: findErr } = await supabase
+    .from("support_messages")
+    .select("*")
+    .eq("id", messageId)
+    .single();
+
+  if (findErr || !existing) {
+    return { status: 404, error: "Không tìm thấy tin nhắn." };
+  }
+
+  if (!isAdmin && (existing.user_id !== userId || existing.sender_role !== "student")) {
+    return { status: 403, error: "Bạn chỉ có thể thu hồi tin nhắn của chính mình." };
+  }
+
+  const { data: updated, error: updErr } = await supabase
+    .from("support_messages")
+    .update({ message: RECALLED_TEXT, image_url: null })
+    .eq("id", messageId)
+    .select("*")
+    .single();
+
+  if (updErr) {
+    return { status: 500, error: updErr.message };
+  }
+
+  return { status: 200, data: formatSupportMessage(updated) };
+}
+
+async function deleteMessageById({ messageId, userId, isAdmin }) {
+  const { data: existing, error: findErr } = await supabase
+    .from("support_messages")
+    .select("id, user_id, sender_role")
+    .eq("id", messageId)
+    .single();
+
+  if (findErr || !existing) {
+    return { status: 404, error: "Không tìm thấy tin nhắn." };
+  }
+
+  if (!isAdmin && (existing.user_id !== userId || existing.sender_role !== "student")) {
+    return { status: 403, error: "Bạn chỉ có thể xóa tin nhắn của chính mình." };
+  }
+
+  const { error: delErr } = await supabase
+    .from("support_messages")
+    .delete()
+    .eq("id", messageId);
+
+  if (delErr) {
+    return { status: 500, error: delErr.message };
+  }
+
+  return { status: 200, data: { id: messageId } };
+}
+
+exports.editStudentMessage = async (req, res) => {
+  const result = await updateMessageText({
+    messageId: req.params.messageId,
+    userId: req.user.id,
+    isAdmin: false,
+    newText: req.body?.message,
+  });
+  if (result.error) return res.status(result.status).json({ success: false, error: result.error });
+  return res.status(200).json({ success: true, data: result.data });
+};
+
+exports.recallStudentMessage = async (req, res) => {
+  const result = await recallMessageById({
+    messageId: req.params.messageId,
+    userId: req.user.id,
+    isAdmin: false,
+  });
+  if (result.error) return res.status(result.status).json({ success: false, error: result.error });
+  return res.status(200).json({ success: true, data: result.data });
+};
+
+exports.deleteStudentMessage = async (req, res) => {
+  const result = await deleteMessageById({
+    messageId: req.params.messageId,
+    userId: req.user.id,
+    isAdmin: false,
+  });
+  if (result.error) return res.status(result.status).json({ success: false, error: result.error });
+  return res.status(200).json({ success: true, data: result.data });
+};
+
+exports.editAdminMessage = async (req, res) => {
+  const result = await updateMessageText({
+    messageId: req.params.messageId,
+    userId: req.admin?.id || req.user?.id,
+    isAdmin: true,
+    newText: req.body?.message,
+  });
+  if (result.error) return res.status(result.status).json({ success: false, error: result.error });
+  return res.status(200).json({ success: true, data: result.data });
+};
+
+exports.recallAdminMessage = async (req, res) => {
+  const result = await recallMessageById({
+    messageId: req.params.messageId,
+    userId: req.admin?.id || req.user?.id,
+    isAdmin: true,
+  });
+  if (result.error) return res.status(result.status).json({ success: false, error: result.error });
+  return res.status(200).json({ success: true, data: result.data });
+};
+
+exports.deleteAdminMessage = async (req, res) => {
+  const result = await deleteMessageById({
+    messageId: req.params.messageId,
+    userId: req.admin?.id || req.user?.id,
+    isAdmin: true,
+  });
+  if (result.error) return res.status(result.status).json({ success: false, error: result.error });
+  return res.status(200).json({ success: true, data: result.data });
 };

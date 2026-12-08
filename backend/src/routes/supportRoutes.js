@@ -8,5 +8,8 @@ router.use(authMiddleware);
 
 router.get("/messages", supportController.getMyMessages);
 router.post("/messages", supportController.sendStudentMessage);
+router.patch("/messages/:messageId", supportController.editStudentMessage);
+router.post("/messages/:messageId/recall", supportController.recallStudentMessage);
+router.delete("/messages/:messageId", supportController.deleteStudentMessage);
 
 module.exports = router;

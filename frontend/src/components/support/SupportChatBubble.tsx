@@ -30,10 +30,15 @@ import {
   type ProgressSummary,
 } from '../../services/progressService';
 import {
+  deleteSupportMessage,
+  editSupportMessage,
   getSupportMessages,
+  recallSupportMessage,
   sendSupportMessage,
   type SupportMessage,
 } from '../../services/supportService';
+
+const RECALLED_TEXT = '🚫 Tin nhắn đã được thu hồi';
 
 const QUICK_STARTERS = [
   '🐛 Em gặp lỗi ở bài học',
@@ -56,6 +61,10 @@ export default function SupportChatBubble() {
   const [draft, setDraft] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [actionTarget, setActionTarget] = useState<SupportMessage | null>(null);
+  const [editingMsg, setEditingMsg] = useState<SupportMessage | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
 
   const scrollRef = useRef<ScrollView | null>(null);
   const chatOpen = activePopup === 'chat';
@@ -182,6 +191,56 @@ export default function SupportChatBubble() {
       setError(err instanceof Error ? err.message : 'Gửi tin nhắn thất bại.');
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleOpenMsgMenu = (msg: SupportMessage) => {
+    if (msg.senderRole !== 'student') return;
+    setActionTarget(msg);
+  };
+
+  const handleRecallMsg = async () => {
+    if (!actionTarget || actionBusy) return;
+    setActionBusy(true);
+    try {
+      const updated = await recallSupportMessage(actionTarget.id);
+      setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      setActionTarget(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể thu hồi tin nhắn.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleDeleteMsg = async () => {
+    if (!actionTarget || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await deleteSupportMessage(actionTarget.id);
+      setMessages((prev) => prev.filter((m) => m.id !== actionTarget.id));
+      setActionTarget(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xóa tin nhắn.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleSaveEditMsg = async () => {
+    if (!editingMsg || actionBusy) return;
+    const trimmed = editDraft.trim();
+    if (!trimmed) return;
+    setActionBusy(true);
+    try {
+      const updated = await editSupportMessage(editingMsg.id, trimmed);
+      setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      setEditingMsg(null);
+      setEditDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể sửa tin nhắn.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -430,6 +489,17 @@ export default function SupportChatBubble() {
               ) : (
                 messages.map((msg) => {
                   const isStudent = msg.senderRole === 'student';
+                  const isRecalled = msg.message === RECALLED_TEXT;
+                  const webContextProps =
+                    Platform.OS === 'web' && isStudent
+                      ? {
+                          onContextMenu: (e: any) => {
+                            e?.preventDefault?.();
+                            handleOpenMsgMenu(msg);
+                          },
+                        }
+                      : {};
+
                   return (
                     <View
                       key={msg.id}
@@ -438,7 +508,10 @@ export default function SupportChatBubble() {
                         isStudent ? styles.msgRowRight : styles.msgRowLeft,
                       ]}
                     >
-                      <View
+                      <Pressable
+                        onLongPress={() => handleOpenMsgMenu(msg)}
+                        delayLongPress={350}
+                        {...webContextProps}
                         style={[
                           styles.msgBubble,
                           isStudent ? styles.msgBubbleStudent : styles.msgBubbleAdmin,
@@ -462,6 +535,7 @@ export default function SupportChatBubble() {
                             style={[
                               styles.msgText,
                               isStudent ? styles.msgTextStudent : styles.msgTextAdmin,
+                              isRecalled && styles.recalledText,
                             ]}
                           >
                             {msg.message}
@@ -488,7 +562,7 @@ export default function SupportChatBubble() {
                             </Text>
                           </Pressable>
                         ) : null}
-                      </View>
+                      </Pressable>
                     </View>
                   );
                 })
@@ -595,6 +669,97 @@ export default function SupportChatBubble() {
         </Pressable>
       </View>
 
+      {/* CONTEXT ACTION MENU (RIGHT-CLICK / LONG-PRESS) */}
+      <Modal
+        visible={Boolean(actionTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setActionTarget(null)}
+      >
+        <View style={styles.actionBackdrop}>
+          <Pressable
+            style={styles.actionOverlayClose}
+            onPress={() => setActionTarget(null)}
+          />
+          <View style={[styles.actionCard, SHADOWS.lg]}>
+            <Text style={styles.actionTitle}>Thao tác tin nhắn</Text>
+            {actionTarget?.message !== RECALLED_TEXT ? (
+              <>
+                <Pressable
+                  disabled={actionBusy}
+                  onPress={() => {
+                    if (!actionTarget) return;
+                    setEditingMsg(actionTarget);
+                    setEditDraft(actionTarget.message || '');
+                    setActionTarget(null);
+                  }}
+                  style={styles.actionItem}
+                >
+                  <Text style={styles.actionItemText}>✏️ Sửa tin nhắn</Text>
+                </Pressable>
+                <Pressable
+                  disabled={actionBusy}
+                  onPress={() => void handleRecallMsg()}
+                  style={styles.actionItem}
+                >
+                  <Text style={styles.actionItemText}>↩️ Thu hồi tin nhắn</Text>
+                </Pressable>
+              </>
+            ) : null}
+            <Pressable
+              disabled={actionBusy}
+              onPress={() => void handleDeleteMsg()}
+              style={[styles.actionItem, styles.actionItemDanger]}
+            >
+              <Text style={styles.actionDangerText}>🗑️ Xóa tin nhắn</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setActionTarget(null)}
+              style={styles.actionCancel}
+            >
+              <Text style={styles.actionCancelText}>Đóng</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* EDIT MESSAGE MODAL */}
+      <Modal
+        visible={Boolean(editingMsg)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingMsg(null)}
+      >
+        <View style={styles.actionBackdrop}>
+          <View style={[styles.actionCard, SHADOWS.lg]}>
+            <Text style={styles.actionTitle}>✏️ Sửa tin nhắn</Text>
+            <TextInput
+              value={editDraft}
+              onChangeText={setEditDraft}
+              multiline
+              maxLength={2000}
+              style={styles.editInput}
+              placeholder="Nhập nội dung mới..."
+            />
+            <View style={styles.editActions}>
+              <Pressable
+                style={styles.editCancelBtn}
+                onPress={() => setEditingMsg(null)}
+              >
+                <Text style={styles.actionCancelText}>Hủy</Text>
+              </Pressable>
+              <Pressable
+                disabled={actionBusy || !editDraft.trim()}
+                style={[styles.editSaveBtn, (!editDraft.trim() || actionBusy) && styles.sendBtnDisabled]}
+                onPress={() => void handleSaveEditMsg()}
+              >
+                <Text style={styles.sendBtnText}>{actionBusy ? '...' : 'Lưu'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* FULLSCREEN IMAGE PREVIEW */}
       <Modal
         visible={Boolean(previewUri)}
@@ -624,6 +789,95 @@ export default function SupportChatBubble() {
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
+  recalledText: { fontStyle: 'italic', opacity: 0.78 },
+  actionBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.lg,
+  },
+  actionOverlayClose: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  actionCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.xl,
+    padding: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  actionTitle: {
+    ...TYPOGRAPHY.title,
+    color: COLORS.textHeading,
+    textAlign: 'center',
+    marginBottom: SPACING.xs,
+  },
+  actionItem: {
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    borderRadius: BORDER_RADIUS.md,
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: BORDERS.thin,
+    borderColor: COLORS.border,
+  },
+  actionItemText: {
+    ...TYPOGRAPHY.label,
+    color: COLORS.textHeading,
+    fontWeight: '700',
+  },
+  actionItemDanger: {
+    backgroundColor: COLORS.dangerLight,
+    borderColor: COLORS.borderDanger,
+  },
+  actionDangerText: {
+    ...TYPOGRAPHY.label,
+    color: COLORS.dangerText,
+    fontWeight: '700',
+  },
+  actionCancel: {
+    paddingVertical: SPACING.sm,
+    alignItems: 'center',
+  },
+  actionCancelText: {
+    ...TYPOGRAPHY.label,
+    color: COLORS.textSecondary,
+    fontWeight: '700',
+  },
+  editInput: {
+    minHeight: 84,
+    borderWidth: BORDERS.control,
+    borderColor: COLORS.borderStrong,
+    borderRadius: BORDER_RADIUS.md,
+    padding: SPACING.md,
+    ...TYPOGRAPHY.body,
+    color: COLORS.text,
+    backgroundColor: COLORS.inputBackground,
+  },
+  editActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  editCancelBtn: {
+    flex: 1,
+    paddingVertical: SPACING.md,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: COLORS.surfaceMuted,
+    alignItems: 'center',
+  },
+  editSaveBtn: {
+    flex: 1,
+    paddingVertical: SPACING.md,
+    borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+  },
   outsideBackdrop: {
     position: 'absolute',
     top: 0,

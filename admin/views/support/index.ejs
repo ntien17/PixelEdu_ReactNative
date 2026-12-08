@@ -117,18 +117,23 @@
                 <% } else { %>
                   <% selectedConversation.messages.forEach((msg) => {
                     const isAdmin = msg.senderRole === 'admin';
+                    const isRecalled = msg.message === '🚫 Tin nhắn đã được thu hồi';
                   %>
                     <div class="d-flex mb-3 <%= isAdmin ? 'justify-content-end' : 'justify-content-start' %>">
                       <div
-                        class="p-3 rounded-3 shadow-sm"
-                        style="max-width:78%; <%= isAdmin ? 'background:#2563EB;color:#fff;' : 'background:#F3F4F6;color:#111827;' %>"
+                        class="p-3 rounded-3 shadow-sm support-msg-bubble"
+                        data-msg-id="<%= msg.id %>"
+                        data-sender-role="<%= msg.senderRole %>"
+                        data-message="<%= msg.message || '' %>"
+                        title="Nhấn chuột phải để sửa, thu hồi hoặc xóa"
+                        style="max-width:78%;cursor:context-menu; <%= isAdmin ? 'background:#2563EB;color:#fff;' : 'background:#F3F4F6;color:#111827;' %>"
                       >
                         <div class="small fw-bold mb-1" style="opacity:0.85">
                           <%= isAdmin ? '🛡️ Admin' : (selectedConversation.student?.displayName || 'Học sinh') %>
                           • <%= new Date(msg.createdAt).toLocaleString('vi-VN') %>
                         </div>
                         <% if (msg.message) { %>
-                          <div style="white-space:pre-wrap;word-break:break-word;"><%= msg.message %></div>
+                          <div class="<%= isRecalled ? 'fst-italic opacity-75' : '' %>" style="white-space:pre-wrap;word-break:break-word;"><%= msg.message %></div>
                         <% } %>
                         <% if (msg.imageUrl) { %>
                           <div class="mt-2">
@@ -190,6 +195,43 @@
         </div>
       </div>
     </main>
+  </div>
+</div>
+
+<!-- CONTEXT MENU CHUỘT PHẢI -->
+<div
+  id="chatContextMenu"
+  class="dropdown-menu shadow"
+  style="position:fixed;z-index:2000;display:none;min-width:180px;"
+>
+  <button type="button" class="dropdown-item" id="ctxEditBtn">
+    <i class="bi bi-pencil-square me-2 text-primary"></i>Sửa tin nhắn
+  </button>
+  <button type="button" class="dropdown-item" id="ctxRecallBtn">
+    <i class="bi bi-arrow-counterclockwise me-2 text-warning"></i>Thu hồi tin nhắn
+  </button>
+  <div class="dropdown-divider"></div>
+  <button type="button" class="dropdown-item text-danger" id="ctxDeleteBtn">
+    <i class="bi bi-trash me-2"></i>Xóa tin nhắn
+  </button>
+</div>
+
+<!-- MODAL SỬA TIN NHẮN -->
+<div class="modal fade" id="editMessageModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Sửa tin nhắn</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <textarea id="editMessageInput" class="form-control" rows="3" maxlength="2000"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+        <button type="button" class="btn btn-primary" id="saveEditMessageBtn">Lưu thay đổi</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -314,7 +356,7 @@
     function renderMessages(detail) {
       if (!box || !detail) return;
       const msgs = detail.messages || [];
-      const sig = msgs.length + ':' + (msgs[msgs.length - 1]?.id || '');
+      const sig = msgs.map((m) => m.id + '|' + (m.message || '') + '|' + (m.imageUrl || '')).join(';');
       if (sig === lastMsgSignature) return;
       lastMsgSignature = sig;
 
@@ -327,16 +369,24 @@
       box.innerHTML = msgs
         .map((msg) => {
           const isAdmin = msg.senderRole === 'admin';
+          const isRecalled = msg.message === '🚫 Tin nhắn đã được thu hồi';
           const timeStr = new Date(msg.createdAt).toLocaleString('vi-VN');
           const msgHtml = msg.message
-            ? `<div style="white-space:pre-wrap;word-break:break-word;">${esc(msg.message)}</div>`
+            ? `<div class="${isRecalled ? 'fst-italic opacity-75' : ''}" style="white-space:pre-wrap;word-break:break-word;">${esc(msg.message)}</div>`
             : '';
           const imgHtml = msg.imageUrl
             ? `<div class="mt-2"><img src="${esc(msg.imageUrl)}" alt="Ảnh chụp màn hình" class="img-fluid rounded border support-screenshot-thumb" style="max-height:240px;cursor:pointer;background:#fff;" onclick="openScreenshotPreview(this.src)" /></div>`
             : '';
           return `
             <div class="d-flex mb-3 ${isAdmin ? 'justify-content-end' : 'justify-content-start'}">
-              <div class="p-3 rounded-3 shadow-sm" style="max-width:78%; ${isAdmin ? 'background:#2563EB;color:#fff;' : 'background:#F3F4F6;color:#111827;'}">
+              <div
+                class="p-3 rounded-3 shadow-sm support-msg-bubble"
+                data-msg-id="${esc(msg.id)}"
+                data-sender-role="${esc(msg.senderRole)}"
+                data-message="${esc(msg.message || '')}"
+                title="Nhấn chuột phải để sửa, thu hồi hoặc xóa"
+                style="max-width:78%;cursor:context-menu; ${isAdmin ? 'background:#2563EB;color:#fff;' : 'background:#F3F4F6;color:#111827;'}"
+              >
                 <div class="small fw-bold mb-1" style="opacity:0.85">
                   ${isAdmin ? '🛡️ Admin' : esc(studentName)} • ${esc(timeStr)}
                 </div>
@@ -349,23 +399,155 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    setInterval(async function () {
-      try {
-        const url = selectedUserId
-          ? '/support/api/poll?userId=' + encodeURIComponent(selectedUserId)
-          : '/support/api/poll';
-        const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+    async function refreshNow() {
+      const url = selectedUserId
+        ? '/support/api/poll?userId=' + encodeURIComponent(selectedUserId)
+        : '/support/api/poll';
+      const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (resp.status === 401) {
+        window.location.href = '/login?expired=idle';
+        return;
+      }
+      if (!resp.ok) return;
+      const json = await resp.json();
+      if (!json?.success || !json.data) return;
+      renderConversations(json.data.conversations || []);
+      if (selectedUserId && json.data.selectedConversation) {
+        renderMessages(json.data.selectedConversation);
+      }
+    }
+
+    // CONTEXT MENU CHUỘT PHẢI TRÊN TIN NHẮN
+    const csrfToken = <%- JSON.stringify(csrfToken) %>;
+    const ctxMenu = document.getElementById('chatContextMenu');
+    const ctxEditBtn = document.getElementById('ctxEditBtn');
+    const ctxRecallBtn = document.getElementById('ctxRecallBtn');
+    const ctxDeleteBtn = document.getElementById('ctxDeleteBtn');
+    const editInput = document.getElementById('editMessageInput');
+    const saveEditBtn = document.getElementById('saveEditMessageBtn');
+    let activeTarget = null;
+
+    function hideCtxMenu() {
+      if (ctxMenu) ctxMenu.style.display = 'none';
+    }
+
+    if (box && ctxMenu) {
+      box.addEventListener('contextmenu', function (e) {
+        const bubble = e.target.closest('.support-msg-bubble');
+        if (!bubble) return;
+        e.preventDefault();
+        const msgId = bubble.getAttribute('data-msg-id');
+        const msgText = bubble.getAttribute('data-message') || '';
+        const isRecalled = msgText === '🚫 Tin nhắn đã được thu hồi';
+
+        activeTarget = { id: msgId, message: msgText };
+        if (ctxEditBtn) ctxEditBtn.style.display = isRecalled ? 'none' : 'block';
+        if (ctxRecallBtn) ctxRecallBtn.style.display = isRecalled ? 'none' : 'block';
+
+        ctxMenu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
+        ctxMenu.style.top = Math.min(e.clientY, window.innerHeight - 150) + 'px';
+        ctxMenu.style.display = 'block';
+      });
+
+      document.addEventListener('click', hideCtxMenu);
+    }
+
+    if (ctxEditBtn) {
+      ctxEditBtn.addEventListener('click', function () {
+        if (!activeTarget) return;
+        if (editInput) editInput.value = activeTarget.message || '';
+        const modalEl = document.getElementById('editMessageModal');
+        if (modalEl && window.bootstrap) {
+          window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+      });
+    }
+
+    if (saveEditBtn) {
+      saveEditBtn.addEventListener('click', async function () {
+        if (!activeTarget || !editInput) return;
+        const newText = editInput.value.trim();
+        if (!newText) return;
+        const resp = await fetch('/support/messages/' + encodeURIComponent(activeTarget.id), {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'x-csrf-token': csrfToken,
+          },
+          body: JSON.stringify({ message: newText, _csrf: csrfToken }),
+        });
         if (resp.status === 401) {
           window.location.href = '/login?expired=idle';
           return;
         }
-        if (!resp.ok) return;
-        const json = await resp.json();
-        if (!json?.success || !json.data) return;
-        renderConversations(json.data.conversations || []);
-        if (selectedUserId && json.data.selectedConversation) {
-          renderMessages(json.data.selectedConversation);
+        if (resp.ok) {
+          const modalEl = document.getElementById('editMessageModal');
+          if (modalEl && window.bootstrap) {
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+          }
+          await refreshNow();
+        } else {
+          const errData = await resp.json().catch(() => ({}));
+          alert(errData.error || 'Không thể sửa tin nhắn.');
         }
+      });
+    }
+
+    if (ctxRecallBtn) {
+      ctxRecallBtn.addEventListener('click', async function () {
+        if (!activeTarget) return;
+        const resp = await fetch('/support/messages/' + encodeURIComponent(activeTarget.id) + '/recall', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'x-csrf-token': csrfToken,
+          },
+          body: JSON.stringify({ _csrf: csrfToken }),
+        });
+        if (resp.status === 401) {
+          window.location.href = '/login?expired=idle';
+          return;
+        }
+        if (resp.ok) {
+          await refreshNow();
+        } else {
+          const errData = await resp.json().catch(() => ({}));
+          alert(errData.error || 'Không thể thu hồi tin nhắn.');
+        }
+      });
+    }
+
+    if (ctxDeleteBtn) {
+      ctxDeleteBtn.addEventListener('click', async function () {
+        if (!activeTarget) return;
+        if (!confirm('Bạn có chắc muốn xóa vĩnh viễn tin nhắn này?')) return;
+        const resp = await fetch('/support/messages/' + encodeURIComponent(activeTarget.id), {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'x-csrf-token': csrfToken,
+          },
+          body: JSON.stringify({ _csrf: csrfToken }),
+        });
+        if (resp.status === 401) {
+          window.location.href = '/login?expired=idle';
+          return;
+        }
+        if (resp.ok) {
+          await refreshNow();
+        } else {
+          const errData = await resp.json().catch(() => ({}));
+          alert(errData.error || 'Không thể xóa tin nhắn.');
+        }
+      });
+    }
+
+    setInterval(async function () {
+      try {
+        await refreshNow();
       } catch (_err) {
         // Bỏ qua lỗi mạng tạm thời khi poll
       }

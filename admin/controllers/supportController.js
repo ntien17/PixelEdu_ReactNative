@@ -115,3 +115,66 @@ exports.reply = async (req, res) => {
     return handleError(req, res, error, "Không thể gửi phản hồi");
   }
 };
+
+exports.editMessage = async (req, res) => {
+  try {
+    const headers = authHeaders(req);
+    const { messageId } = req.params;
+    const message = typeof req.body?.message === "string" ? req.body.message : "";
+    const resp = await api.patch(
+      `/admin/support/messages/${encodeURIComponent(messageId)}`,
+      { message },
+      { headers },
+    );
+    return res.json(resp.data);
+  } catch (error) {
+    if (error.response?.status === 401) {
+      return res.status(401).json({ success: false, error: "Unauthorized" });
+    }
+    return res.status(error.response?.status || 500).json({
+      success: false,
+      error: error.response?.data?.error || "Không thể sửa tin nhắn",
+    });
+  }
+};
+
+exports.recallMessage = async (req, res) => {
+  try {
+    const headers = authHeaders(req);
+    const { messageId } = req.params;
+    const resp = await api.post(
+      `/admin/support/messages/${encodeURIComponent(messageId)}/recall`,
+      {},
+      { headers },
+    );
+    return res.json(resp.data);
+  } catch (error) {
+    if (error.response?.status === 401) {
+      return res.status(401).json({ success: false, error: "Unauthorized" });
+    }
+    return res.status(error.response?.status || 500).json({
+      success: false,
+      error: error.response?.data?.error || "Không thể thu hồi tin nhắn",
+    });
+  }
+};
+
+exports.deleteMessage = async (req, res) => {
+  try {
+    const headers = authHeaders(req);
+    const { messageId } = req.params;
+    const resp = await api.delete(
+      `/admin/support/messages/${encodeURIComponent(messageId)}`,
+      { headers },
+    );
+    return res.json(resp.data);
+  } catch (error) {
+    if (error.response?.status === 401) {
+      return res.status(401).json({ success: false, error: "Unauthorized" });
+    }
+    return res.status(error.response?.status || 500).json({
+      success: false,
+      error: error.response?.data?.error || "Không thể xóa tin nhắn",
+    });
+  }
+};
