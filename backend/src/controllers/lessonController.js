@@ -291,10 +291,17 @@ exports.getLessonById = async (req, res) => {
 
     const sortedSiblings = sortLessonsList((siblingRows || []).map(formatLesson));
     const withUnlock = await attachUserUnlockStatus(sortedSiblings, req.user?.id);
-    const enriched = withUnlock.find((item) => item.id === formatted.id) || {
+    const unlockMatch = withUnlock.find((item) => item.id === formatted.id);
+    const enriched = {
       ...formatted,
-      isUnlocked: formatted.unlocked !== false,
-      lockReason: formatted.unlocked === false ? "Bài học hiện đang tạm khóa." : null,
+      isUnlocked: unlockMatch
+        ? unlockMatch.isUnlocked
+        : formatted.unlocked !== false,
+      lockReason: unlockMatch
+        ? unlockMatch.lockReason
+        : formatted.unlocked === false
+          ? "Bài học hiện đang tạm khóa."
+          : null,
     };
 
     return res.status(200).json({
