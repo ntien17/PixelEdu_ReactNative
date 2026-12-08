@@ -9,6 +9,9 @@ export function authErrorMessage(error: unknown, mode: 'login' | 'register'): st
   if (message === 'session unavailable') {
     return 'Chưa mở được phiên đăng nhập. Ba mẹ thử đăng nhập lại nhé!';
   }
+  if (/bị khóa|banned|account_locked|locked/.test(message)) {
+    return 'Tài khoản đã bị khóa, vui lòng liên hệ admin để mở khóa.';
+  }
   if (/network|failed to fetch|fetch failed|load failed|timeout|timed out|mạng|kết nối/.test(message)) {
     return 'Chưa kết nối được. Ba mẹ kiểm tra mạng rồi thử lại nhé!';
   }

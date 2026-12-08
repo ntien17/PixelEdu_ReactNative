@@ -25,6 +25,7 @@ router.get("/", controller.index);
 router.get("/:id", controller.detail);
 router.post("/", verifyCsrf, controller.create);
 router.post("/:id/edit", verifyCsrf, controller.update);
+router.post("/:id/password", verifyCsrf, controller.resetPassword);
 router.post("/:id/lock", verifyCsrf, controller.lock);
 router.post("/:id/unlock", verifyCsrf, controller.unlock);
 router.post("/:id/delete", verifyCsrf, controller.remove);

@@ -82,13 +82,35 @@ exports.login = async (req, res) => {
     if (error || !data?.user || !data?.session) {
       console.warn(
         "STUDENT LOGIN FAILED:",
+        error?.code,
         error?.message || "Không có session",
       );
+
+      const isBannedError =
+        error?.code === "user_banned" ||
+        /banned/i.test(error?.message || "");
+
+      if (isBannedError) {
+        return res.status(403).json({
+          success: false,
+          code: "ACCOUNT_LOCKED",
+          message: "Tài khoản đã bị khóa, vui lòng liên hệ admin để mở khóa.",
+        });
+      }
 
       return res.status(401).json({
         success: false,
         message:
           "Email hoặc mật khẩu không chính xác, hoặc tài khoản chưa được xác thực",
+      });
+    }
+
+    const bannedUntil = data.user.banned_until;
+    if (bannedUntil && new Date(bannedUntil).getTime() > Date.now()) {
+      return res.status(403).json({
+        success: false,
+        code: "ACCOUNT_LOCKED",
+        message: "Tài khoản đã bị khóa, vui lòng liên hệ admin để mở khóa.",
       });
     }
 

@@ -406,6 +406,72 @@ exports.updateUser = async (req, res) => {
   }
 };
 
+exports.resetUserPassword = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { password, mode } = req.body || {};
+
+    const target = await getTargetUser(id);
+    if (!target) {
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy người dùng",
+      });
+    }
+
+    if (await isAdminUser(id)) {
+      return res.status(403).json({
+        success: false,
+        message: "Không thể đổi mật khẩu tài khoản Admin tại đây",
+      });
+    }
+
+    let nextPassword = "";
+    if (mode === "random") {
+      const num = Math.floor(100000 + Math.random() * 900000);
+      nextPassword = `Pixel@${num}`;
+    } else {
+      if (
+        typeof password !== "string" ||
+        password.length < 6 ||
+        password.length > 128
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Mật khẩu mới phải có từ 6 đến 128 ký tự",
+        });
+      }
+      nextPassword = password;
+    }
+
+    const { data, error } = await supabase.auth.admin.updateUserById(id, {
+      password: nextPassword,
+    });
+
+    if (error || !data?.user) {
+      return res.status(400).json({
+        success: false,
+        message: error?.message || "Không thể cập nhật mật khẩu người dùng",
+      });
+    }
+
+    return res.json({
+      success: true,
+      message:
+        mode === "random"
+          ? "Đã reset mật khẩu ngẫu nhiên thành công"
+          : "Đã đổi mật khẩu người dùng thành công",
+      data: {
+        id: data.user.id,
+        email: data.user.email,
+        temporaryPassword: mode === "random" ? nextPassword : null,
+      },
+    });
+  } catch (error) {
+    return sendAdminError(res, error);
+  }
+};
+
 //
 
 exports.lockUser = async (req, res) => {

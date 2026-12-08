@@ -13,6 +13,12 @@
         Quay lại
       </a>
 
+      <% if (notice) { %>
+        <div class="alert <%= notice.type === 'success' ? 'alert-success' : 'alert-danger' %> mb-4" role="alert">
+          <%= notice.message %>
+        </div>
+      <% } %>
+
       <div class="px-card mb-4">
         <div class="d-flex align-items-center gap-3">
           <div class="stat-icon">
@@ -79,6 +85,38 @@
           </div>
         </div>
       </div>
+
+      <% if (user.role !== 'admin') { %>
+        <div class="px-card mt-4">
+          <h3 class="section-title mb-3"><i class="bi bi-key"></i> Quản lý mật khẩu</h3>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-8">
+              <form method="POST" action="/users/<%= encodeURIComponent(user.id) %>/password" class="d-flex flex-wrap gap-2 align-items-end">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="mode" value="custom">
+                <input type="hidden" name="returnTo" value="detail">
+                <div class="flex-grow-1">
+                  <label class="form-label fw-semibold">Đổi mật khẩu mới (6–128 ký tự)</label>
+                  <input class="form-control" name="password" type="password" minlength="6" maxlength="128" required placeholder="Nhập mật khẩu mới cho học sinh...">
+                </div>
+                <button class="btn btn-primary" type="submit">
+                  <i class="bi bi-check-lg"></i> Đổi mật khẩu
+                </button>
+              </form>
+            </div>
+            <div class="col-md-4">
+              <form method="POST" action="/users/<%= encodeURIComponent(user.id) %>/password" onsubmit="return confirm('Reset mật khẩu ngẫu nhiên cho tài khoản này?')">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="mode" value="random">
+                <input type="hidden" name="returnTo" value="detail">
+                <button class="btn btn-outline-secondary w-100" type="submit">
+                  <i class="bi bi-arrow-clockwise"></i> Reset ngẫu nhiên
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      <% } %>
 
     </main>
 

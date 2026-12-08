@@ -148,6 +148,39 @@ exports.update = async (req, res) => {
   }
 };
 
+exports.resetPassword = async (req, res) => {
+  const id = req.params.id;
+  const mode = req.body?.mode === "random" ? "random" : "custom";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  const returnTo = req.body?.returnTo === "detail" ? userUrl(id) : "/users";
+
+  if (!validId(id)) {
+    setNotice(req, "error", "ID tài khoản không hợp lệ.");
+    return res.redirect("/users");
+  }
+
+  if (mode === "custom" && (password.length < 6 || password.length > 128)) {
+    setNotice(req, "error", "Mật khẩu mới phải có từ 6 đến 128 ký tự.");
+    return res.redirect(returnTo);
+  }
+
+  try {
+    const response = await api.patch(
+      `${BASE}/${encodeURIComponent(id)}/password`,
+      mode === "random" ? { mode: "random" } : { mode: "custom", password },
+      { headers: authHeaders(req) },
+    );
+    const tempPass = response.data?.data?.temporaryPassword;
+    const msg = tempPass
+      ? `Đã reset mật khẩu ngẫu nhiên cho ${response.data?.data?.email || "học sinh"}. Mật khẩu tạm thời: ${tempPass}`
+      : `Đã đổi mật khẩu thành công cho ${response.data?.data?.email || "học sinh"}.`;
+    setNotice(req, "success", msg);
+    return res.redirect(returnTo);
+  } catch (error) {
+    return redirectOnError(req, res, error, returnTo);
+  }
+};
+
 exports.lock = async (req, res) => {
   const id = req.params.id;
   if (!validId(id)) return res.status(400).send("ID không hợp lệ");

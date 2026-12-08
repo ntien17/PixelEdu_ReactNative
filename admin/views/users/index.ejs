@@ -156,6 +156,32 @@
                           </button>
                         </div>
                       </div>
+
+                      <!-- QUẢN LÝ MẬT KHẨU -->
+                      <div class="row g-2 align-items-end mt-3 pt-3 border-top">
+                        <div class="col-lg-8">
+                          <form method="POST" action="/users/<%= encodeURIComponent(user.id) %>/password" class="d-flex flex-wrap gap-2 align-items-end">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="mode" value="custom">
+                            <div class="flex-grow-1">
+                              <label class="form-label small fw-semibold mb-1">Đổi mật khẩu mới (tối thiểu 6 ký tự)</label>
+                              <input class="form-control form-control-sm" name="password" type="password" minlength="6" maxlength="128" required placeholder="Nhập mật khẩu mới...">
+                            </div>
+                            <button class="btn btn-sm btn-primary" type="submit">
+                              <i class="bi bi-key"></i> Đổi mật khẩu
+                            </button>
+                          </form>
+                        </div>
+                        <div class="col-lg-4">
+                          <form method="POST" action="/users/<%= encodeURIComponent(user.id) %>/password" onsubmit="return confirm('Reset mật khẩu ngẫu nhiên cho tài khoản này?')">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="mode" value="random">
+                            <button class="btn btn-sm btn-outline-secondary w-100" type="submit">
+                              <i class="bi bi-arrow-clockwise"></i> Reset mật khẩu ngẫu nhiên
+                            </button>
+                          </form>
+                        </div>
+                      </div>
                       <div class="collapse mt-3" id="delete-<%= user.id %>">
                         <div class="alert alert-danger">
                           <strong>Cảnh báo:</strong> Thao tác xóa vĩnh viễn có thể ảnh hưởng đến dữ liệu tiến độ học tập của học sinh. Chỉ thực hiện sau khi xác định chính sách lưu trữ dữ liệu.

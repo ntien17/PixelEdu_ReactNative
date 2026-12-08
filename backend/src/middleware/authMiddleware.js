@@ -61,7 +61,7 @@ const authMiddleware = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         code: "ACCOUNT_LOCKED",
-        message: "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.",
+        message: "Tài khoản đã bị khóa, vui lòng liên hệ admin để mở khóa.",
       });
     }
 

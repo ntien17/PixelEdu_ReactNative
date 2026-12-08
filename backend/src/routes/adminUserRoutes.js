@@ -13,6 +13,7 @@ router.get("/:id", controller.getUserById);
 // Thêm và sửa
 router.post("/", controller.createUser);
 router.patch("/:id", controller.updateUser);
+router.patch("/:id/password", controller.resetUserPassword);
 
 // Khóa / Mở khóa
 router.patch("/:id/lock", controller.lockUser);
