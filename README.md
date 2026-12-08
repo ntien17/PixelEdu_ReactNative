@@ -1,9 +1,9 @@
 # PixelEdu
 
-Ứng dụng học tập tương tác dành cho học sinh tiểu học (Lớp 1 – Lớp 5), gồm 3 thành phần:
-- **Frontend (`frontend/`)**: Ứng dụng học tập đa nền tảng (Android, iOS, Web) xây dựng bằng Expo & React Native.
+Ứng dụng học tập tương tác dành cho học sinh tiểu học (**Lớp 1 – Lớp 5**), gồm 3 phân hệ:
+- **Frontend (`frontend/`)**: Ứng dụng đa nền tảng (Android, iOS, Web) xây dựng bằng Expo Router, React Native & TypeScript.
 - **Backend (`backend/`)**: REST API Node.js + Express kết nối Supabase (Auth + PostgreSQL).
-- **Admin (`admin/`)**: Trang quản trị web Express + EJS quản lý bài học, bài tập/câu hỏi, học sinh và tiến độ.
+- **Admin (`admin/`)**: Trang quản trị web Express + EJS quản lý bài học, bài tập, người dùng, tiến độ và hỗ trợ trực tiếp.
 
 ---
 
@@ -12,36 +12,39 @@
 ```text
 PixelEdu/
 ├── frontend/                   # Ứng dụng học tập Expo (React Native + Expo Router)
-│   ├── app/                    # Định tuyến Expo Router ((auth), (tabs), lesson)
+│   ├── app/                    # Định tuyến ((auth), (tabs), lesson)
 │   ├── src/
-│   │   ├── components/         # UI dùng chung (curriculum, home, auth, ui)
-│   │   ├── constants/          # theme.ts (Design System) & curriculum.ts (5 lớp, môn, mục học)
+│   │   ├── components/         # badges, curriculum, games, home, leaderboard, lesson, profile, support, ui
+│   │   ├── constants/          # theme.ts, curriculum.ts, badges.ts, games.ts
 │   │   ├── contexts/           # AuthContext.tsx
-│   │   ├── screens/            # HomeScreen, LessonsScreen, LessonDetail/Learning/Result, Progress, Profile
-│   │   ├── services/           # authService, lessonService, progressService
-│   │   └── utils/
+│   │   ├── screens/            # Home, Lessons (3 cấp), Games, Progress, Profile, Auth
+│   │   ├── services/           # auth, lesson, progress, game, leaderboard, support
+│   │   └── utils/              # authForm, quizScoring, sessionEvents
 │   ├── .env                    # EXPO_PUBLIC_API_URL
 │   └── README.md
 │
 ├── backend/                    # REST API (Express + Supabase)
 │   ├── src/
 │   │   ├── config/             # supabase.js, supabaseAuth.js
-│   │   ├── constants/          # curriculum.js (quy chuẩn 5 lớp, môn học, mục học tập)
-│   │   ├── controllers/        # auth, lesson, progress, admin*
-│   │   ├── middleware/         # authMiddleware, requireAdmin
-│   │   ├── routes/             # /api/auth, /api/lessons, /api/progress, /api/admin/*
+│   │   ├── constants/          # curriculum.js, gamification.js
+│   │   ├── controllers/        # auth, lesson, progress, game, leaderboard, support, admin*
+│   │   ├── middleware/         # authMiddleware.js, requireAdmin.js
+│   │   ├── routes/             # /api/* và /api/admin/*
+│   │   ├── scripts/            # seedCurriculumLessons.js (~1.012 bài / 10.120+ câu hỏi)
+│   │   ├── services/           # achievementService.js
 │   │   └── app.js
+│   ├── sql/                    # Migration & rollback SQL (001_lesson_attempts, 002_achievements)
 │   ├── .env                    # PORT, HOST, SUPABASE_*
 │   └── README.md
 │
 ├── admin/                      # Trang quản trị Web (Express + EJS)
 │   ├── config/                 # session.js
 │   ├── constants/              # curriculum.js
-│   ├── controllers/            # auth, dashboard, lesson, question, user, progress, settings
+│   ├── controllers/            # auth, dashboard, lesson, question, user, progress, settings, support
 │   ├── middleware/             # adminAuth.js
 │   ├── public/                 # CSS, JS (question-editor, charts)
 │   ├── routes/
-│   ├── services/               # apiService.js (gọi Backend /api/admin/*)
+│   ├── services/               # apiService.js
 │   ├── views/                  # Giao diện EJS
 │   ├── .env                    # PORT, BACKEND_API_URL, SESSION_SECRET
 │   └── README.md
@@ -51,9 +54,9 @@ PixelEdu/
 
 ---
 
-## 2. Cấu trúc chương trình học & Chức năng chính
+## 2. Chương trình học & Chức năng chính
 
-### Chương trình 5 khối lớp
+### Chương trình 5 khối lớp (1.180+ bài học trên Supabase)
 | Khối lớp | Số môn | Danh sách môn học |
 | --- | :---: | --- |
 | **Lớp 1** | 3 | Toán (`math`), Tiếng Việt (`vietnamese`), Tiếng Anh (`english`) |
@@ -62,78 +65,58 @@ PixelEdu/
 | **Lớp 4** | 6 | Toán, Tiếng Việt, Tiếng Anh, Khoa học, Lịch sử (`history`), Địa lý (`geography`) |
 | **Lớp 5** | 6 | Toán, Tiếng Việt, Tiếng Anh, Khoa học, Lịch sử, Địa lý |
 
-### Mục học tập trong mỗi môn
-- **Học bài mới** (`new_lesson` — `MIỄN PHÍ`)
-- **Ôn tập cơ bản** (`basic_review` — `CƠ BẢN`)
-- **Ôn tập nâng cao** (`advanced_review` — `NÂNG CAO`)
-- **Ôn tập hè** (`summer_review` — `ÔN TẬP HÈ`, hiển thị cho Tiếng Anh hoặc khi môn có bài ôn tập hè)
+Mỗi môn học chia thành **4 mục học tập**: `Học bài mới` (`new_lesson`), `Ôn tập cơ bản` (`basic_review`), `Ôn tập nâng cao` (`advanced_review`), và `Ôn tập hè` (`summer_review`).
 
-### Chức năng nổi bật
-- **Học sinh (Frontend)**: Đăng ký/Đăng nhập, chọn khối lớp (Lớp 1–5), chọn môn học, chọn mục học tập, làm bài tập trắc nghiệm tính điểm XP & sao, xem bảng thành tích/tiến độ, và quản lý Hồ sơ (đổi avatar, tên/biệt danh, lớp học, xem bộ sưu tập huy hiệu).
-- **Quản trị viên (Admin)**: Dashboard biểu đồ thống kê, CRUD bài học gắn với Lớp/Môn/Mục học tập, trình soạn thảo câu hỏi & bài tập trắc nghiệm, quản lý người dùng và theo dõi tiến độ.
-
----
-
-## 3. Workflow hệ thống
-
-1. **Luồng học tập (Frontend → Backend → Supabase)**:
-   - Học sinh đăng nhập qua `POST /api/auth/login` để nhận JWT session từ Supabase Auth.
-   - Ở `HomeScreen`, học sinh chọn khối lớp (`Lớp 1` – `Lớp 5`) → chuyển sang `LessonsScreen` theo 3 cấp: **Môn học → Mục học tập → Danh sách bài học**.
-   - Khi hoàn thành bài học, `LessonLearningScreen` gửi kết quả lên `POST /api/progress` để lưu điểm, XP, số câu đúng và trạng thái hoàn thành.
-2. **Luồng hồ sơ (Profile)**:
-   - `ProfileScreen` lấy thông tin qua `GET /api/auth/profile` và cập nhật avatar, tên/biệt danh, lớp học qua `PATCH /api/auth/profile` (lưu vào `user_metadata` của Supabase).
-3. **Luồng quản trị (Admin → Backend → Supabase)**:
-   - Admin đăng nhập trên giao diện EJS (`http://localhost:3000`), session lưu JWT admin.
-   - Mọi thao tác tạo/sửa/xóa bài học và quản lý câu hỏi đi qua `admin/services/apiService.js` → Backend `/api/admin/*` (kiểm tra `requireAdmin`) → Supabase.
+### Tính năng nổi bật
+- **Học tập & Trả lời thông minh**:
+  - Trả lời đúng tự động chúc mừng và chuyển câu tiếp theo; trả lời sai thanh đáp án lắc qua lại (`ShakeView`), trừ dần điểm câu (`100% → 75% → 50% → 25%`) và chỉ hiện gợi ý khi sai quá 2 lần.
+  - Hỗ trợ **Nộp bài sớm** bất kỳ lúc nào và xem lại các câu sai kèm lời giải thích.
+- **Pixel Trò Chơi & Bảng xếp hạng**:
+  - 10 chế độ chơi theo Lớp & Môn học (và Tổng hợp lớp): **Pixel Runner: Săn Đáp Án**, **Đập Chuột Tri Thức** (chạy/đập chuột, nhặt sao XP, vật phẩm hồi năng lượng, random chu kỳ câu hỏi, hỗ trợ màn hình rộng Laptop & xoay ngang Mobile), Đấu Trường Tổng Hợp, Nối Từ, Điền Từ, Xếp Thẻ, Nhanh Tay Nhanh Mắt, Lật Thẻ, Đoán Từ Vựng, Quiz Thử Tài.
+  - Mở khóa toàn bộ ngân hàng câu hỏi (`GET /api/games/questions`) không bị giới hạn bởi tiến độ bài học.
+- **Huy hiệu Pixel & Hồ sơ**:
+  - 8 Huy hiệu Pixel vinh danh theo XP, số bài, độ chính xác cùng thông tin cá nhân (đổi avatar, tên/biệt danh, lớp học).
+- **Chat hỗ trợ trực tiếp (Học sinh ↔ Admin)**:
+  - Bong bóng chat + chuông thông báo nhắc nhở học tập, gửi ảnh chụp màn hình, và nhấn chuột phải (hoặc nhấn giữ trên mobile) để **Sửa, Thu hồi, Xóa** tin nhắn.
+- **Quản trị Admin**:
+  - Dashboard biểu đồ, quản lý bài học theo Lớp/Môn/Mục học tập, trình soạn thảo câu hỏi, quản lý người dùng (khóa/mở khóa, **đổi & reset mật khẩu ngẫu nhiên**, xóa), và hộp thư hỗ trợ trực tiếp.
 
 ---
 
-## 4. Cách cài đặt và chạy toàn bộ hệ thống
-
-### Yêu cầu
-- Node.js >= 18
-- Tài khoản & project Supabase (đã cấu hình bảng `lessons`, `user_progress` và Supabase Auth)
+## 3. Cách cài đặt và chạy toàn bộ hệ thống
 
 ### Bước 1: Cài đặt dependencies
-Chạy tại từng thư mục `backend/`, `admin/`, `frontend/`:
 ```powershell
 cd backend; npm install
 cd ../admin; npm install
 cd ../frontend; npm install
 ```
 
-### Bước 2: Chạy Backend API (cổng `5000`)
+### Bước 2: Chạy Backend API (cổng `5000` — chạy trước)
 ```powershell
 cd backend
 npm run dev
 ```
-Kiểm tra: mở `http://localhost:5000` (hoặc `http://localhost:5000/api/test-supabase`).
 
 ### Bước 3: Chạy Admin Web (cổng `3000`)
-Mở terminal mới:
 ```powershell
 cd admin
 npm run dev
 ```
-Truy cập: `http://localhost:3000`.
 
 ### Bước 4: Chạy Frontend Expo (cổng `8081`)
-Kiểm tra file `frontend/.env`:
+Kiểm tra `frontend/.env` có đúng IPv4 máy hiện tại và cổng `:5000`:
 ```env
 EXPO_PUBLIC_API_URL=http://<IPv4_của_máy>:5000/api
 ```
-*(Nếu chỉ chạy Web trên cùng máy có thể dùng `http://localhost:5000/api`; nếu chạy trên điện thoại Expo Go cần dùng IPv4 LAN của máy tính kèm `:5000`.)*
-
-Mở terminal mới:
 ```powershell
 cd frontend
 npx expo start -c
 ```
-Nhấn `w` để mở trên trình duyệt Web hoặc quét mã QR bằng ứng dụng **Expo Go**.
 
 ---
 
-## Chi tiết từng phân hệ
+## Tài liệu chi tiết từng phân hệ
 - [Frontend README](frontend/README.md)
 - [Backend README](backend/README.md)
 - [Admin README](admin/README.md)

@@ -10,23 +10,30 @@ REST API trung tâm cho **PixelEdu**, xây dựng bằng **Node.js + Express** v
 backend/
 ├── src/
 │   ├── config/
-│   │   ├── supabase.js         # Supabase client dùng Service Role Key (DB & Admin Auth)
-│   │   └── supabaseAuth.js     # Supabase client dùng Publishable Key (Đăng nhập/Đăng ký)
+│   │   ├── supabase.js                 # Service Role Client (DB + Admin Auth)
+│   │   └── supabaseAuth.js             # Publishable Client (Login/Register)
 │   ├── constants/
-│   │   └── curriculum.js       # Chuẩn hóa 5 khối lớp, 6 môn học, 4 mục học tập
+│   │   ├── curriculum.js               # 5 khối lớp, 6 môn học, 4 mục học tập
+│   │   └── gamification.js             # Level tiers, caps điểm game, ngưỡng sao & mở khóa
 │   ├── controllers/
-│   │   ├── authController.js           # register, login, getProfile, updateProfile
-│   │   ├── lessonController.js         # getCurriculum, getAllLessons, getLessonById, CRUD
-│   │   ├── progressController.js       # getMyProgress, saveProgress
-│   │   ├── adminAuthController.js      # Đăng nhập/kiểm tra quyền admin
-│   │   ├── adminUserController.js      # Quản lý học sinh
-│   │   ├── adminProgressController.js  # Thống kê tiến độ toàn hệ thống
-│   │   └── adminSettingsController.js  # Cài đặt hệ thống
+│   │   ├── authController.js           # register, login (bắt lỗi user_banned), profile
+│   │   ├── lessonController.js         # fetchAllLessonsRows phân trang, curriculum, mở khóa tuần tự
+│   │   ├── progressController.js       # saveProgress, getMyProgress, summary
+│   │   ├── gameController.js           # getGameQuestions (mở khóa full), my-scores, saveGameScore
+│   │   ├── leaderboardController.js    # Bảng xếp hạng XP & Trò chơi
+│   │   ├── supportController.js        # Chat hỗ trợ + sửa/thu hồi/xóa tin nhắn (Student & Admin)
+│   │   └── admin*Controller.js         # adminAuth, adminUser (bao gồm resetUserPassword), adminProgress, adminSettings
 │   ├── middleware/
-│   │   ├── authMiddleware.js   # Xác thực Bearer JWT cho học sinh
-│   │   └── requireAdmin.js     # Xác thực JWT + role admin
-│   ├── routes/                 # Định nghĩa route /api/* và /api/admin/*
-│   └── app.js                  # Cấu hình Express, CORS, mount routes
+│   │   ├── authMiddleware.js           # Kiểm tra JWT & trạng thái khóa tài khoản
+│   │   └── requireAdmin.js             # Kiểm tra JWT + role admin (gán req.admin)
+│   ├── routes/                         # /api/* và /api/admin/*
+│   ├── scripts/
+│   │   ├── curriculumBanks.js
+│   │   └── seedCurriculumLessons.js    # Import ~1.012 bài học (46 bài/môn) & 10.120+ câu hỏi
+│   ├── services/
+│   │   └── achievementService.js
+│   └── app.js
+├── sql/                                # 001_lesson_attempts.sql, 002_achievements.sql & rollback
 ├── .env
 └── package.json
 ```
@@ -35,38 +42,24 @@ backend/
 
 ## 2. API Endpoints chính
 
-| Nhóm | Method | Endpoint | Mô tả |
-| --- | --- | --- | --- |
-| **Health** | `GET` | `/` | Kiểm tra API hoạt động |
-| **Health** | `GET` | `/api/test-supabase` | Kiểm tra kết nối Supabase |
-| **Auth** | `POST` | `/api/auth/register` | Đăng ký tài khoản học sinh |
-| **Auth** | `POST` | `/api/auth/login` | Đăng nhập, trả về `user` & `session` |
-| **Auth** | `GET` | `/api/auth/profile` | Lấy hồ sơ học sinh (yêu cầu JWT) |
-| **Auth** | `PATCH` | `/api/auth/profile` | Cập nhật `fullName`, `nickname`, `grade`, `avatar` |
-| **Lessons** | `GET` | `/api/lessons/curriculum` | Cây chương trình 5 lớp + môn + mục học tập |
-| **Lessons** | `GET` | `/api/lessons` | Lấy bài học (hỗ trợ `?grade=&subjectId=&section=`) |
-| **Lessons** | `GET` | `/api/lessons/:id` | Chi tiết bài học & câu hỏi |
-| **Lessons** | `POST/PATCH/DELETE` | `/api/lessons` | Tạo / cập nhật / xóa bài học |
-| **Progress** | `GET` | `/api/progress/me` | Tiến độ học tập của user hiện tại |
-| **Progress** | `POST` | `/api/progress` | Lưu kết quả hoàn thành bài học |
-| **Admin** | `*` | `/api/admin/*` | Các API quản trị (bảo vệ bởi `requireAdmin`) |
+| Nhóm | Method & Endpoint | Mô tả |
+| --- | --- | --- |
+| **Auth** | `POST /api/auth/register`, `POST /api/auth/login` | Đăng ký, đăng nhập (trả HTTP `403 ACCOUNT_LOCKED` nếu tài khoản bị khóa) |
+| **Auth** | `GET/PATCH /api/auth/profile` | Xem và cập nhật hồ sơ (`fullName`, `nickname`, `grade`, `avatar`) |
+| **Lessons** | `GET /api/lessons/curriculum`, `GET /api/lessons` | Cấu trúc 5 lớp & toàn bộ bài học (tự động phân trang > 1.000 dòng) |
+| **Progress** | `GET /api/progress/me`, `GET /api/progress/summary`, `POST /api/progress` | Lưu và thống kê tiến độ học tập |
+| **Games** | `GET /api/games/questions` | Ngân hàng câu hỏi mở khóa toàn bộ theo `grade` & `subjectId` |
+| **Games** | `GET /api/games/my-scores`, `POST /api/games/scores` | Kỷ lục điểm trò chơi |
+| **Leaderboard** | `GET /api/leaderboard` | Bảng xếp hạng học tập & trò chơi |
+| **Support** | `GET/POST /api/support/messages` | Chat hỗ trợ học sinh |
+| **Support** | `PATCH /api/support/messages/:messageId`, `POST .../recall`, `DELETE ...` | Học sinh sửa, thu hồi, xóa tin nhắn của chính mình |
+| **Admin** | `/api/admin/users/:id/password` (`PATCH`) | Đổi hoặc reset mật khẩu ngẫu nhiên cho học sinh |
+| **Admin** | `/api/admin/support/messages/:messageId` (`PATCH`, `POST .../recall`, `DELETE`) | Admin sửa, thu hồi, xóa tin nhắn chat |
 
 ---
 
-## 3. Workflow & Quy chuẩn dữ liệu
+## 3. Cấu hình & Cách chạy
 
-- **Xác thực**: Client gửi header `Authorization: Bearer <access_token>`. `authMiddleware` gọi `supabase.auth.getUser(token)` để xác thực.
-- **Validation chương trình học (`curriculum.js`)**:
-  - `grade`: chỉ chấp nhận `Lớp 1` – `Lớp 5`.
-  - `subjectId`: phải thuộc danh sách môn học hợp lệ của khối lớp đó (`Lớp 1–2`: `math`, `vietnamese`, `english`; `Lớp 3`: thêm `science`; `Lớp 4–5`: thêm `history`, `geography`).
-  - `section`: lưu trong `lessons.content.section` (`new_lesson`, `basic_review`, `advanced_review`, `summer_review`) để tương thích trực tiếp với bảng `lessons` hiện có trên Supabase.
-- **CORS**: Cho phép các origin từ `localhost`, `127.0.0.1` và mạng LAN (`192.168.x.x`, `10.x.x.x`) trên mọi cổng phục vụ Expo Web.
-
----
-
-## 4. Cấu hình & Cách chạy
-
-### Cấu hình `.env`
 ```env
 PORT=5000
 HOST=0.0.0.0
@@ -75,15 +68,12 @@ SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 SUPABASE_PUBLISHABLE_KEY=<publishable-key>
 ```
 
-### Lệnh chạy
 ```powershell
 cd backend
 npm install
+npm run dev     # Chạy nodemon trên cổng 5000
+npm start       # Chạy production
 
-# Chạy chế độ phát triển (nodemon)
-npm run dev
-
-# Chạy production
-npm start
+# Import dữ liệu bài học (~1.012 bài) vào Supabase:
+node src/scripts/seedCurriculumLessons.js
 ```
-API mặc định lắng nghe tại `http://0.0.0.0:5000`.
