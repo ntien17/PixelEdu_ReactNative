@@ -205,9 +205,11 @@ export default function LessonLearningScreen() {
       };
     });
 
-    const xpEarned = Math.round(
-      (finalPoints / questions.length) * lesson.rewardXP,
-    );
+    const safeRewardXP = Number(lesson.rewardXP) || 0;
+    const xpEarned =
+      questions.length > 0
+        ? Math.round((finalPoints / questions.length) * safeRewardXP)
+        : 0;
 
     const answersPayload: AnswerSubmission[] = questions.map((q, idx) => {
       const solvedAns = nextSolvedMap[idx];
@@ -338,9 +340,11 @@ export default function LessonLearningScreen() {
     }
   };
 
-  const earnedXpPreview = Math.round(
-    (totalEarnedPoints / questions.length) * lesson.rewardXP,
-  );
+  const safeRewardXP = Number(lesson.rewardXP) || 0;
+  const earnedXpPreview =
+    questions.length > 0
+      ? Math.round((totalEarnedPoints / questions.length) * safeRewardXP)
+      : 0;
 
   return (
     <SafeAreaView style={styles.safeArea}>
