@@ -32,5 +32,12 @@ export function throwIfApiError(
     notifySessionExpired(DEFAULT_SESSION_EXPIRED_MESSAGE);
     throw new Error(DEFAULT_SESSION_EXPIRED_MESSAGE);
   }
+  if (response.status === 403 && result?.code === 'ACCOUNT_LOCKED') {
+    const lockMessage =
+      result?.message ||
+      'Tài khoản đã bị khóa, vui lòng liên hệ admin để mở khóa.';
+    notifySessionExpired(lockMessage);
+    throw new Error(lockMessage);
+  }
   throw new Error(result?.error || result?.message || fallbackMessage);
 }

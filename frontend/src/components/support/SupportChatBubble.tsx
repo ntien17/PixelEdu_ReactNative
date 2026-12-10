@@ -66,7 +66,7 @@ export default function SupportChatBubble() {
   const [editDraft, setEditDraft] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
 
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const chatOpen = activePopup === 'chat';
   const notifOpen = activePopup === 'notifications';
 
@@ -94,20 +94,30 @@ export default function SupportChatBubble() {
 
   // Tự động reload tin nhắn: 4s khi mở popup chat, 15s khi đóng
   useEffect(() => {
-    void loadMessages(chatOpen);
+    const initTimer = setTimeout(() => {
+      void loadMessages(chatOpen);
+    }, 0);
     const timer = setInterval(() => {
       void loadMessages(chatOpen);
     }, chatOpen ? 4000 : 15000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(timer);
+    };
   }, [chatOpen, loadMessages]);
 
   // Tự động cập nhật nhắc nhở học tập mỗi 60s hoặc khi mở chuông thông báo
   useEffect(() => {
-    void loadSummary();
+    const initTimer = setTimeout(() => {
+      void loadSummary();
+    }, 0);
     const timer = setInterval(() => {
       void loadSummary();
     }, 60000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(timer);
+    };
   }, [loadSummary]);
 
   const handleToggleChat = () => {

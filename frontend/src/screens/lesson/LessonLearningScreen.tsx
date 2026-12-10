@@ -109,7 +109,10 @@ export default function LessonLearningScreen() {
     };
   }, [id]);
 
-  const questions: LessonQuestion[] = lesson?.content?.questions ?? [];
+  const questions: LessonQuestion[] = useMemo(
+    () => lesson?.content?.questions ?? [],
+    [lesson?.content?.questions],
+  );
 
   const { answeredCount, correctCount, totalEarnedPoints } = useMemo(() => {
     let answered = 0;

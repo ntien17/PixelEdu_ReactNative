@@ -70,11 +70,14 @@ export default function GamePlayModal({
 
   useEffect(() => {
     if (!visible || !game) return;
-    setFinished(false);
-    setFinalScore(0);
-    setRunKey((k) => k + 1);
-
     let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setFinished(false);
+      setFinalScore(0);
+      setRunKey((k) => k + 1);
+    });
+
     const targetSubject = game.id === 'mixed_challenge' ? 'all' : subject;
     getGameQuestions(grade, targetSubject, 50)
       .then((res) => {
@@ -89,7 +92,7 @@ export default function GamePlayModal({
     return () => {
       active = false;
     };
-  }, [visible, game?.id, grade, subject]);
+  }, [visible, game, grade, subject]);
 
   if (!visible || !game) return null;
 
@@ -960,7 +963,7 @@ function GuessVocabGame({
       ) : wrongCount > 0 ? (
         <View style={[styles.explainBox, styles.explainErr]}>
           <Text style={styles.explainTitle}>
-            ❌ Từ chưa đúng (lần {wrongCount}) — Bấm "Xóa lại" để ghép lại nhé!
+            ❌ Từ chưa đúng (lần {wrongCount}) — Bấm &ldquo;Xóa lại&rdquo; để ghép lại nhé!
           </Text>
           <Text style={styles.deductText}>
             Điểm câu này còn {Math.round(calcQuestionPoints(wrongCount, 25))}/25 điểm.

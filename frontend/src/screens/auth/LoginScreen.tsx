@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View, StyleSheet } from 'react-native';
 import AuthInput from '../../components/auth/AuthInput';
 import AuthNotice from '../../components/auth/AuthNotice';
@@ -15,7 +15,7 @@ export default function LoginScreen() {
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [help, setHelp] = useState(false);
-  const passwordInput = useRef<TextInput>(null);
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const { loading, error, setError, submit } = useAuthSubmission('login');
 
   const handleLogin = () => {

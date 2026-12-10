@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Animated,
   Platform,
@@ -50,8 +50,8 @@ export default function LessonResultScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const scaleAnim = useRef(new Animated.Value(0.6)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const [scaleAnim] = useState(() => new Animated.Value(0.6));
+  const [opacityAnim] = useState(() => new Animated.Value(0));
 
   const playCelebration = useCallback(() => {
     scaleAnim.setValue(0.6);

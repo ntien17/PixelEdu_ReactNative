@@ -136,6 +136,63 @@ exports.login = async (req, res) => {
   }
 };
 
+/**
+ * POST /api/auth/refresh
+ * Làm mới access token từ refresh token của học sinh.
+ */
+exports.refresh = async (req, res) => {
+  try {
+    const { refreshToken } = req.body || {};
+    if (typeof refreshToken !== "string" || !refreshToken.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Thiếu refresh token",
+      });
+    }
+
+    const { data, error } = await supabaseAuth.auth.refreshSession({
+      refresh_token: refreshToken.trim(),
+    });
+
+    if (error || !data?.user || !data?.session) {
+      return res.status(401).json({
+        success: false,
+        message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+      });
+    }
+
+    const { data: authUser } = await supabase.auth.admin.getUserById(
+      data.user.id,
+    );
+    const bannedUntil = authUser?.user?.banned_until;
+    if (bannedUntil && new Date(bannedUntil).getTime() > Date.now()) {
+      return res.status(403).json({
+        success: false,
+        code: "ACCOUNT_LOCKED",
+        message: "Tài khoản đã bị khóa, vui lòng liên hệ admin để mở khóa.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        user: {
+          id: data.user.id,
+          email: data.user.email,
+          fullName: data.user.user_metadata?.full_name || "",
+        },
+        session: data.session,
+      },
+    });
+  } catch (error) {
+    console.error("STUDENT REFRESH ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi máy chủ khi làm mới phiên đăng nhập",
+    });
+  }
+};
+
 const formatUserProfile = (user) => {
   const meta = user.user_metadata || {};
   return {

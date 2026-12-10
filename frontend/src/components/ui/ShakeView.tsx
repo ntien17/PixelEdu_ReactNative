@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, type StyleProp, type ViewStyle } from 'react-native';
 
 interface ShakeViewProps {
@@ -13,7 +13,7 @@ export default function ShakeView({
   children,
   style,
 }: ShakeViewProps) {
-  const translateX = useRef(new Animated.Value(0)).current;
+  const [translateX] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (shakeTrigger <= 0) return;

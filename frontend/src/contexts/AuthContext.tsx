@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { clearSession, getStoredSession, signOut } from '../services/authService';
+import { clearSession, getStoredSession, refreshAuthSession, signOut } from '../services/authService';
 import {
   DEFAULT_SESSION_EXPIRED_MESSAGE,
   subscribeSessionExpired,
@@ -52,6 +52,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
         stored.expires_at * 1000 <= Date.now();
 
       if (isExpired) {
+        const refreshed = stored?.refresh_token ? await refreshAuthSession() : null;
+        if (refreshed?.access_token) {
+          if (request !== sessionRequest.current) return null;
+          setSession(refreshed);
+          setSessionExpiredMessage(null);
+          return refreshed;
+        }
         await clearSession();
         if (request === sessionRequest.current) {
           setSession(null);
@@ -76,7 +83,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    void refreshSession();
+    const initTimer = setTimeout(() => {
+      void refreshSession();
+    }, 0);
     const unsubscribe = subscribeSessionExpired((message) => {
       void clearSession();
       sessionRequest.current += 1;
@@ -85,6 +94,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSessionExpiredMessage(message);
     });
     return () => {
+      clearTimeout(initTimer);
       sessionRequest.current += 1;
       unsubscribe();
     };

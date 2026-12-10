@@ -5,28 +5,38 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-
-    "icon": "./assets/images/logo.jpg",
-
-    "splash": {
-      "image": "./assets/images/logo.jpg",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFF4F8"
-    },
-
+    "icon": "./assets/images/logo.png",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pixeledu.app"
     },
-
     "android": {
+      "package": "com.pixeledu.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/logo.jpg",
+        "foregroundImage": "./assets/images/logo.png",
         "backgroundColor": "#FFF4F8"
       }
     },
-
     "web": {
-      "favicon": "./assets/images/logo.jpg"
-    }
+      "favicon": "./assets/images/logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/logo.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFF4F8"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PixelEdu cần quyền truy cập thư viện ảnh để bé gửi ảnh bài tập cho thầy cô hỗ trợ."
+        }
+      ]
+    ]
   }
 }

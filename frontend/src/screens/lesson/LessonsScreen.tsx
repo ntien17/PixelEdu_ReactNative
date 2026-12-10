@@ -79,12 +79,18 @@ export default function LessonsScreen() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (params.grade) {
-      const validGrade = getGradeConfig(params.grade).grade;
+    if (!params.grade) return;
+    let active = true;
+    const validGrade = getGradeConfig(params.grade).grade;
+    Promise.resolve().then(() => {
+      if (!active) return;
       setSelectedGrade(validGrade);
       setSelectedSubject(params.subjectId ? (params.subjectId as SubjectId) : null);
       setSelectedSection(params.section ? (params.section as SectionId) : null);
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [params.grade, params.subjectId, params.section]);
 
   const loadLessons = useCallback(async () => {
@@ -371,7 +377,7 @@ export default function LessonsScreen() {
                     💡 Mẹo: Đạt từ 60% điểm trở lên ở bài trước để tự động mở khóa bài tiếp theo!
                   </Text>
                 </View>
-              ) : null
+              ) : undefined
             }
             ListEmptyComponent={
               <View style={styles.emptyBox}>

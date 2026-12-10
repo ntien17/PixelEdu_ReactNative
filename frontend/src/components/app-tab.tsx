@@ -19,7 +19,7 @@ export default function AppTabs() {
   const itemHeight = Math.max(TOUCH_TARGETS.large, 24 + TYPOGRAPHY.caption.lineHeight * fontScale + SPACING.md);
 
   return (
-    <Tabs initialRouteName="home" backBehavior="history" screenOptions={{
+    <Tabs backBehavior="history" screenOptions={{
       headerShown: false,
       tabBarPosition: 'bottom',
       tabBarLabelPosition: 'below-icon',
@@ -51,7 +51,7 @@ export default function AppTabs() {
           title: tab.title,
           tabBarAccessibilityLabel: tab.title,
           tabBarButtonTestID: `tab-${tab.name}`,
-          tabBarIcon: ({ color }) => <Feather name={tab.icon} color={color} size={24} />,
+          tabBarIcon: ({ color }) => <Feather name={tab.icon} color={typeof color === 'string' ? color : undefined} size={24} />,
         }} />
       ))}
     </Tabs>

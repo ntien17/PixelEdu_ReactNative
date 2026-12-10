@@ -50,6 +50,10 @@ function createEmptyHoles(): HoleState[] {
   }));
 }
 
+function getNextQuizTimestamp() {
+  return Date.now() + 5500 + Math.random() * 3500;
+}
+
 export default function WhackAMoleGame({
   grade,
   subject,
@@ -79,8 +83,8 @@ export default function WhackAMoleGame({
   const energyRef = useRef(100);
   const xpRef = useRef(0);
   const activeQuizRef = useRef<QuizArcadeItem | null>(null);
-  const nextQuizAtRef = useRef(Date.now() + 4500);
-  const lastSpawnAtRef = useRef(Date.now());
+  const nextQuizAtRef = useRef(0);
+  const lastSpawnAtRef = useRef(0);
   const quizIdxRef = useRef(0);
   const finishedRef = useRef(false);
 
@@ -89,6 +93,11 @@ export default function WhackAMoleGame({
 
   useEffect(() => {
     if (isPortraitMobile) return;
+    if (!nextQuizAtRef.current) {
+      const initNow = Date.now();
+      nextQuizAtRef.current = initNow + 4500;
+      lastSpawnAtRef.current = initNow;
+    }
 
     const interval = setInterval(() => {
       if (finishedRef.current) return;
@@ -225,8 +234,6 @@ export default function WhackAMoleGame({
     const target = holes[holeId];
     if (!target || target.kind === 'empty') return;
 
-    const now = Date.now();
-
     if (target.kind === 'mole') {
       xpRef.current += 10;
       setXp(xpRef.current);
@@ -293,7 +300,7 @@ export default function WhackAMoleGame({
 
       activeQuizRef.current = null;
       setActiveQuiz(null);
-      nextQuizAtRef.current = now + 5500 + Math.random() * 3500;
+      nextQuizAtRef.current = getNextQuizTimestamp();
       setHoles(createEmptyHoles());
     }
   };

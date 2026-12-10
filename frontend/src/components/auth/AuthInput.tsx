@@ -1,4 +1,4 @@
-﻿import { forwardRef, useState } from 'react';
+import { forwardRef, useState, type ComponentRef } from 'react';
 import { Feather } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { BORDER_RADIUS, BORDERS, COLORS, CONTROL_STYLES, SPACING, TOUCH_TARGETS, TYPOGRAPHY } from '../../constants/theme';
@@ -8,7 +8,7 @@ export interface AuthInputProps extends Omit<TextInputProps, 'style'> {
   error?: string;
 }
 
-const AuthInput = forwardRef<TextInput, AuthInputProps>(function AuthInput({
+const AuthInput = forwardRef<ComponentRef<typeof TextInput>, AuthInputProps>(function AuthInput({
   label, error, secureTextEntry = false, editable = true, autoCapitalize = 'none',
   accessibilityLabel, onFocus, onBlur, ...props
 }, ref) {

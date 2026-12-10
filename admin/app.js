@@ -3,8 +3,8 @@ require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const helmet = require("helmet");
-const session = require("express-session");
 const crypto = require("crypto");
+const sessionMiddleware = require("./config/session");
 
 const app = express();
 
@@ -57,26 +57,7 @@ app.use(express.static(path.join(__dirname, "public")));
    SESSION
 ===================================== */
 
-app.use(
-  session({
-    name: "pixeledu.sid",
-
-    secret: process.env.SESSION_SECRET,
-
-    resave: false,
-    saveUninitialized: false,
-
-    cookie: {
-      httpOnly: true,
-
-      secure: process.env.NODE_ENV === "production",
-
-      sameSite: "lax",
-
-      maxAge: 1000 * 60 * 60 * 2,
-    },
-  }),
-);
+app.use(sessionMiddleware);
 
 /* =====================================
    NO CACHE FOR ADMIN PAGES

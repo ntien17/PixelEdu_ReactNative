@@ -19,6 +19,12 @@ router.post(
   authController.login
 );
 
+// Làm mới phiên đăng nhập
+router.post(
+  '/refresh',
+  authController.refresh
+);
+
 // Hồ sơ học sinh
 router.get(
   '/profile',

@@ -35,13 +35,68 @@ export const getStoredSession = async () => {
   }
 };
 
+const TOKEN_REFRESH_BUFFER_MS = 60 * 1000;
+let refreshPromise: Promise<any> | null = null;
+
 /**
- * Lấy access token hiện tại
+ * Làm mới access_token bằng refresh_token (chống gọi trùng khi nhiều request chạy song song)
+ */
+export const refreshAuthSession = async () => {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const current = await getStoredSession();
+      const refreshToken = current?.refresh_token;
+      if (typeof refreshToken !== "string" || !refreshToken.trim()) {
+        return null;
+      }
+
+      const response = await fetch(`${API_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
+
+      const result = await response.json();
+      if (!response.ok || !result?.data?.session?.access_token) {
+        await clearSession();
+        return null;
+      }
+
+      await saveSession(result.data.session);
+      return result.data.session;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+};
+
+/**
+ * Lấy access token hiện tại (tự động làm mới nếu sắp hết hạn)
  */
 export const getAccessToken = async () => {
   const session = await getStoredSession();
+  if (!session?.access_token) {
+    return null;
+  }
 
-  return session?.access_token || null;
+  const expiresAtMs =
+    typeof session.expires_at === "number" ? session.expires_at * 1000 : null;
+  if (
+    expiresAtMs !== null &&
+    expiresAtMs - TOKEN_REFRESH_BUFFER_MS <= Date.now() &&
+    session.refresh_token
+  ) {
+    const refreshed = await refreshAuthSession();
+    return refreshed?.access_token || null;
+  }
+
+  return session.access_token;
 };
 
 /**

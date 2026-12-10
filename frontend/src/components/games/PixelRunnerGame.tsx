@@ -82,12 +82,16 @@ export default function PixelRunnerGame({
   const activeQuizRef = useRef<QuizArcadeItem | null>(null);
   const arenaRef = useRef(arenaSize);
   const finishedRef = useRef(false);
-  const nextQuizAtRef = useRef(Date.now() + 4500);
-  const lastSpawnRef = useRef(Date.now());
+  const nextQuizAtRef = useRef(0);
+  const lastSpawnRef = useRef(0);
   const quizIdxRef = useRef(0);
 
   useEffect(() => {
     arenaRef.current = arenaSize;
+    if (!nextQuizAtRef.current) {
+      nextQuizAtRef.current = Date.now() + 4500;
+      lastSpawnRef.current = Date.now();
+    }
   }, [arenaSize]);
 
   // Keyboard support on Web / Laptop

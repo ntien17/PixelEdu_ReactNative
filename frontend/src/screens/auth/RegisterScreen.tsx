@@ -1,5 +1,5 @@
-﻿import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router } from 'expo-router';
+import { useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View, StyleSheet } from 'react-native';
 import AuthInput from '../../components/auth/AuthInput';
 import AuthNotice from '../../components/auth/AuthNotice';
@@ -18,9 +18,9 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [registered, setRegistered] = useState(false);
-  const accountInput = useRef<TextInput>(null);
-  const passwordInput = useRef<TextInput>(null);
-  const confirmationInput = useRef<TextInput>(null);
+  const accountInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const confirmationInput = useRef<ComponentRef<typeof TextInput>>(null);
   const { loading, error, setError, submit } = useAuthSubmission('register');
 
   const handleRegister = () => {

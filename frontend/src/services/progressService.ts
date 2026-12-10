@@ -61,14 +61,14 @@ export interface LessonAttempt {
   total: number;
   xpEarned: number;
   stars: number;
-  answers: Array<{
+  answers: {
     questionId: number | string;
     type?: string;
     selectedAnswer: string | null;
     correctAnswer?: string | null;
     isCorrect: boolean;
     wrongCount?: number;
-  }>;
+  }[];
   createdAt: string;
   lesson: Omit<ProgressLesson, 'description'> | null;
 }

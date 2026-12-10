@@ -28,7 +28,7 @@ function redirectOnError(req, res, error, fallback = "/users") {
   if (status === 401) {
     return req.session.destroy(() => {
       res.clearCookie("pixeledu.sid");
-      res.redirect("/login");
+      res.redirect("/login?expired=session");
     });
   }
   console.error(

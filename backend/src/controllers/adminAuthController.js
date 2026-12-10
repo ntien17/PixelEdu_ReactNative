@@ -78,3 +78,59 @@ exports.login = async (req, res) => {
     });
   }
 };
+
+// POST /api/admin/auth/refresh
+exports.refresh = async (req, res) => {
+  try {
+    const { refreshToken } = req.body || {};
+    if (typeof refreshToken !== "string" || !refreshToken.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Thiếu refresh token",
+      });
+    }
+
+    const { data: authData, error: authError } =
+      await supabaseAuth.auth.refreshSession({
+        refresh_token: refreshToken.trim(),
+      });
+
+    if (authError || !authData?.user || !authData?.session) {
+      return res.status(401).json({
+        success: false,
+        message: "Phiên đăng nhập quản trị đã hết hạn",
+      });
+    }
+
+    const { data: roleData, error: roleError } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", authData.user.id)
+      .maybeSingle();
+
+    if (roleError || roleData?.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Tài khoản không có quyền quản trị",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        user: {
+          id: authData.user.id,
+          email: authData.user.email,
+          role: roleData.role,
+        },
+        session: authData.session,
+      },
+    });
+  } catch (error) {
+    console.error("ADMIN REFRESH ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Đã xảy ra lỗi khi làm mới phiên Admin",
+    });
+  }
+};

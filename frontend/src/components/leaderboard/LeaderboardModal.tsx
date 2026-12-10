@@ -53,10 +53,16 @@ export default function LeaderboardModal({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (visible) {
+    if (!visible) return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
       setActiveTab(initialTab);
       setSelectedGameId(initialGameId);
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [visible, initialTab, initialGameId]);
 
   const loadBoards = useCallback(async (gameFilter: GameModeId | 'all') => {
@@ -77,9 +83,16 @@ export default function LeaderboardModal({
   }, []);
 
   useEffect(() => {
-    if (visible) {
-      void loadBoards(selectedGameId);
-    }
+    if (!visible) return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        void loadBoards(selectedGameId);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [visible, selectedGameId, loadBoards]);
 
   const selectedGameMeta =
